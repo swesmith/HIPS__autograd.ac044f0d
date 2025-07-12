@@ -184,32 +184,21 @@ def grad_eigh(ans, x, UPLO="L"):
     vc = anp.conj(v)
 
     def vjp(g):
-        wg, vg = g  # Gradient w.r.t. eigenvalues, eigenvectors.
-        w_repeated = anp.repeat(w[..., anp.newaxis], N, axis=-1)
-
-        # Eigenvalue part
-        vjp_temp = _dot(vc * wg[..., anp.newaxis, :], T(v))
-
-        # Add eigenvector part only if non-zero backward signal is present.
-        # This can avoid NaN results for degenerate cases if the function depends
-        # on the eigenvalues only.
-        if anp.any(vg):
-            off_diag = anp.ones((N, N)) - anp.eye(N)
-            F = off_diag / (T(w_repeated) - w_repeated + anp.eye(N))
-            vjp_temp += _dot(_dot(vc, F * _dot(T(v), vg)), T(v))
-
-        # eigh always uses only the lower or the upper part of the matrix
-        # we also have to make sure broadcasting works
-        reps = anp.array(x.shape)
-        reps[-2:] = 1
-
-        if UPLO == "L":
-            tri = anp.tile(anp.tril(anp.ones(N), -1), reps)
-        elif UPLO == "U":
-            tri = anp.tile(anp.triu(anp.ones(N), 1), reps)
-
-        return anp.real(vjp_temp) * anp.eye(vjp_temp.shape[-1]) + (vjp_temp + anp.conj(T(vjp_temp))) * tri
-
+        """Implements vector-Jacobian product for eigendecomposition of symmetric matrix."""
+        wg, vg = g  # Gradient with respect to eigenvalues, eigenvectors
+        # Construct diagonal matrix from eigenvalue gradient
+        wg_matrix = anp.einsum('...i,...jk->...ik', wg, anp.eye(N))
+        # First term: eigenvalue gradient contribution
+        term1 = anp.einsum('...ij,...jk,...lk->...il', v, wg_matrix, vc)
+        # Compute F terms for eigenvector gradient
+        # Difference of eigenvalues in denominator
+        F = anp.zeros_like(anp.einsum('...i,...j->...ij', w, w))
+        mask = ~anp.eye(N, dtype=bool)
+        F_values = 1.0 / (w[..., :, anp.newaxis] - w[..., anp.newaxis, :])
+        F = anp.where(mask, F_values, 0)
+        # Second term: eigenvector gradient contribution
+        term2 = anp.einsum('...ij,...jk,...lk->...il', v, F * anp.einsum('...ki,...kj->...ij', vc, vg), vc)
+        return term1 + term2
     return vjp
 
 
