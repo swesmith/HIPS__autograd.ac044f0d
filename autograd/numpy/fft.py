@@ -29,27 +29,25 @@ defvjp(ifftn, lambda *args, **kwargs: fft_grad(get_fft_args, ifftn, *args, **kwa
 
 
 def rfft_grad(get_args, irfft_fun, ans, x, *args, **kwargs):
+    """TODO: Implement this function"""
     axes, s, norm = get_args(x, *args, **kwargs)
+    check_no_repeated_axes(axes)
     vs = vspace(x)
     gvs = vspace(ans)
-    check_no_repeated_axes(axes)
+    
     if s is None:
         s = [vs.shape[i] for i in axes]
-    check_even_shape(s)
-
-    # s is the full fft shape
-    # gs is the compressed shape
+    
+    # For rfft, the last dimension of the output is n//2 + 1 where n is the last dimension of the input
     gs = list(s)
-    gs[-1] = gs[-1] // 2 + 1
-    fac = make_rfft_factors(axes, gvs.shape, gs, s, norm)
-
+    gs[-1] = 2 * (gvs.shape[axes[-1]] - 1)
+    
     def vjp(g):
-        g = anp.conj(g / fac)
-        r = match_complex(x, truncate_pad((irfft_fun(g, *args, **kwargs)), vs.shape))
-        return r
-
+        result = irfft_fun(g, s=gs, axes=axes, norm=norm)
+        result = match_complex(x, truncate_pad(result, vs.shape))
+        return result
+    
     return vjp
-
 
 def irfft_grad(get_args, rfft_fun, ans, x, *args, **kwargs):
     axes, gs, norm = get_args(x, *args, **kwargs)
