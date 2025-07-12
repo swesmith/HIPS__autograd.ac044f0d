@@ -23,26 +23,40 @@ class ConstGraphNode(Node):
 
 
 def const_graph_unary(fun):
-    graph = []
-    _fun = [fun]  # Allow fun to be freed, since it may have bound args
-
-    def maybe_cached_fun(x):
-        if graph:
-            _graph = graph[0]
-            vals = {_graph[0]: x}
-            for node in _graph[1:]:
-                vals[node] = node.partial_fun([vals[p] for p in node.parents])
-            return vals[node]
-        else:
+    """Creates a version of `fun` that uses a fixed computational graph.
+    
+    The returned function caches the computational graph built on the first call,
+    and reuses it for subsequent calls, which can be more efficient.
+    """
+    cache = {}
+    
+    @wraps(fun)
+    def cached_fun(args):
+        # Check if we've already traced this function with the same number of arguments
+        n_args = len(args)
+        if n_args not in cache:
+            # First time seeing this number of arguments, need to trace the function
             start_node = ConstGraphNode.new_root()
-            end_value, end_node = trace(start_node, _fun.pop(), x)
-            if end_node is None:
-                raise Exception("Output is independent of input")
-            graph.append(list(toposort(end_node))[::-1])
-            return end_value
-
-    return maybe_cached_fun
-
+            end_value, end_node = trace(start_node, fun, args)
+            
+            # Sort nodes in topological order for efficient evaluation
+            nodes = toposort(end_node)
+            
+            # Cache the graph information
+            cache[n_args] = (nodes, end_node)
+        
+        # Retrieve cached graph
+        nodes, end_node = cache[n_args]
+        
+        # Evaluate the function using the cached graph
+        for node in nodes:
+            if node.parents:
+                parent_values = [parent.value for parent in node.parents]
+                node.value = node.partial_fun(parent_values)
+        
+        return end_node.value
+    
+    return cached_fun
 
 def const_graph(fun, *args, **kwargs):
     partial_fun = partial(fun, *args, **kwargs)
