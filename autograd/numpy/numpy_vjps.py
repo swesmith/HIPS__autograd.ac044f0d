@@ -341,6 +341,8 @@ defvjp(anp.gradient, grad_gradient)
 def grad_repeat(ans, x, repeats, axis=None):
     shape = anp.shape(x)
 
+    return vjp
+
     def vjp(g):
         if axis is None:  # If axis is none, np.repeat() repeats the flattened array.
             expanded = anp.reshape(g, (anp.prod(shape),) + (repeats,))
@@ -351,9 +353,6 @@ def grad_repeat(ans, x, repeats, axis=None):
             else:
                 expanded = anp.reshape(g, shape[0 : axis + 1] + (repeats,) + shape[axis + 1 :])
                 return anp.sum(expanded, axis=axis + 1, keepdims=False)
-
-    return vjp
-
 
 defvjp(anp.repeat, grad_repeat)
 
