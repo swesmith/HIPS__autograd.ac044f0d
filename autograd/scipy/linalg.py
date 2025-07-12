@@ -132,16 +132,39 @@ def _vjp_sylvester(argnums, ans, args, _):
     a, b, q = args
 
     def vjp(g):
-        vjps = []
-        q_vjp = solve_sylvester(anp.transpose(a), anp.transpose(b), g)
+        """Computes the vector-Jacobian product for solve_sylvester.
+    
+        Given gradient g with respect to the output of solve_sylvester,
+        computes the gradient with respect to the inputs a, b, and q.
+        """
+        # For gradient with respect to q, we solve the same Sylvester equation
+        # but with the transpose of a and b
+        dq = g
+    
+        # For gradient with respect to a, we need to solve another Sylvester equation
+        # The gradient is -X^T G^T
+        x_transpose = anp.transpose(ans)
+        g_transpose = anp.transpose(g)
+        da_rhs = -anp.dot(x_transpose, g_transpose)
+        da = solve_sylvester(anp.transpose(a), anp.transpose(b), da_rhs)
+    
+        # For gradient with respect to b, we need to solve another Sylvester equation
+        # The gradient is -G X^T
+        db_rhs = -anp.dot(g, x_transpose)
+        db = solve_sylvester(anp.transpose(a), anp.transpose(b), db_rhs)
+    
+        # Return the gradients for the requested arguments
+        result = []
         if 0 in argnums:
-            vjps.append(-anp.dot(q_vjp, anp.transpose(ans)))
+            result.append(da)
         if 1 in argnums:
-            vjps.append(-anp.dot(anp.transpose(ans), q_vjp))
+            result.append(db)
         if 2 in argnums:
-            vjps.append(q_vjp)
-        return tuple(vjps)
-
+            result.append(dq)
+    
+        if len(result) == 1:
+            return result[0]
+        return tuple(result)
     return vjp
 
 
