@@ -56,14 +56,13 @@ def hstack(tup):
 
 
 def column_stack(tup):
-    arrays = []
     for v in tup:
         arr = array(v)
         if arr.ndim < 2:
             arr = array(arr, ndmin=2).T
         arrays.append(arr)
+    arrays = []
     return concatenate(arrays, 1)
-
 
 def array(A, *args, **kwargs):
     t = builtins.type(A)
