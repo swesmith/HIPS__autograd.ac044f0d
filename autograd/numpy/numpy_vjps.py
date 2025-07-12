@@ -894,15 +894,43 @@ def unbroadcast_f(target, f):
 
 
 def unbroadcast_einsum(x, target_meta, subscript):
-    if Ellipsis not in subscript:
-        return x
-    elif subscript[0] == Ellipsis:
-        return unbroadcast(x, target_meta, 0)
-    elif subscript[-1] == Ellipsis:
-        return unbroadcast(x, target_meta, -1)
+    """Unbroadcast a gradient tensor from an einsum operation.
+    
+    Args:
+        x: The gradient tensor to unbroadcast
+        target_meta: Metadata about the target tensor (shape, ndim, dtype, iscomplex)
+        subscript: The einsum subscript string
+    
+    Returns:
+        The unbroadcasted gradient tensor
+    """
+    target_shape, target_ndim, dtype, target_iscomplex = target_meta
+    
+    # If subscript is a list of dimension indices
+    if isinstance(subscript, (list, tuple)):
+        # Create a list of axes to sum over
+        sum_axes = []
+        for i, dim_size in enumerate(anp.shape(x)):
+            # If this dimension is not in the target or its size doesn't match, sum over it
+            if i >= target_ndim or (i < target_ndim and dim_size != target_shape[i] and target_shape[i] == 1):
+                sum_axes.append(i)
+        
+        # Sum over the identified axes
+        if sum_axes:
+            x = anp.sum(x, axis=tuple(sum_axes), keepdims=True)
+    
+    # If subscript is a string (e.g., 'ij->i')
     else:
-        return unbroadcast(x, target_meta, subscript.index(Ellipsis))
-
+        # For each dimension in the target shape that is 1, sum over that dimension in x
+        for axis, size in enumerate(target_shape):
+            if size == 1 and axis < anp.ndim(x) and anp.shape(x)[axis] > 1:
+                x = anp.sum(x, axis=axis, keepdims=True)
+    
+    # Handle complex numbers
+    if anp.iscomplexobj(x) and not target_iscomplex:
+        x = anp.real(x)
+    
+    return x
 
 def balanced_eq(x, z, y):
     return (x == z) / (1.0 + (x == y))
