@@ -380,20 +380,50 @@ def grad_kron(argnum, ans, orig_A, orig_B):
     orig_B_shape = anp.shape(orig_B)
 
     def vjp(G):
-        A, B = anp.atleast_2d(orig_A), anp.atleast_2d(orig_B)
-        shape = list(A.shape + B.shape)
-        n = anp.ndim(A)
-        shape[n - 1], shape[n] = shape[n], shape[n - 1]
-        reshaped_G = anp.swapaxes(anp.reshape(G, shape), n - 1, n)
+        A_shape = orig_A_shape
+        B_shape = orig_B_shape
+    
+        # Handle 0D arrays
+        if not A_shape:
+            A_shape = (1,)
+        if not B_shape:
+            B_shape = (1,)
+    
+        # Reshape gradient to match the structure of the Kronecker product
+        result_shape = onp.multiply.outer(A_shape, B_shape).reshape(-1)
+        G_reshaped = anp.reshape(G, result_shape)
+    
+        # For the first argument (A)
         if argnum == 0:
-            return match_complex(
-                orig_A, anp.reshape(anp.tensordot(reshaped_G, B, axes=anp.ndim(B)), orig_A_shape)
-            )
+            # Reshape gradient to separate A and B dimensions
+            G_A_shape = A_shape + B_shape
+            G_A = anp.reshape(G_reshaped, G_A_shape)
+        
+            # Sum over B's dimensions to get gradient w.r.t. A
+            reduced_axes = tuple(range(len(A_shape), len(G_A_shape)))
+            grad = anp.tensordot(G_A, orig_B, [reduced_axes, range(len(B_shape))])
+        
+            # Handle 0D case
+            if not orig_A_shape:
+                grad = anp.sum(grad)
+            
+            return grad
+    
+        # For the second argument (B)
         else:
-            return match_complex(
-                orig_B, anp.reshape(anp.tensordot(A, reshaped_G, axes=anp.ndim(A)), orig_B_shape)
-            )
-
+            # Reshape gradient to separate A and B dimensions
+            G_B_shape = A_shape + B_shape
+            G_B = anp.reshape(G_reshaped, G_B_shape)
+        
+            # Sum over A's dimensions to get gradient w.r.t. B
+            reduced_axes = tuple(range(len(A_shape)))
+            grad = anp.tensordot(G_B, orig_A, [reduced_axes, range(len(A_shape))])
+        
+            # Handle 0D case
+            if not orig_B_shape:
+                grad = anp.sum(grad)
+            
+            return grad
     return vjp
 
 
