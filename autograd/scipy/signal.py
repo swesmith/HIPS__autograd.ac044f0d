@@ -32,16 +32,10 @@ def convolve(A, B, axes=None, dot_axes=[(), ()], mode="full"):
     B_view_shape = list(B.shape)
     B_view_strides = list(B.strides)
     flipped_idxs = [slice(None)] * A.ndim
-    for ax_A, ax_B in zip(*axes):
-        B_view_shape.append(abs(B.shape[ax_B] - A.shape[ax_A]) + 1)
-        B_view_strides.append(B.strides[ax_B])
-        B_view_shape[ax_B] = A.shape[ax_A]
-        flipped_idxs[ax_A] = slice(None, None, -1)
     B_view = as_strided(B, B_view_shape, B_view_strides)
     A_view = A[tuple(flipped_idxs)]
     all_axes = [list(axes[i]) + list(dot_axes[i]) for i in [0, 1]]
     return einsum_tensordot(A_view, B_view, all_axes)
-
 
 def einsum_tensordot(A, B, axes, reverse=False):
     # Does tensor dot product using einsum, which shouldn't require a copy.
