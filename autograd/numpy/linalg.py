@@ -133,10 +133,10 @@ defvjp(norm, norm_vjp)
 
 def norm_jvp(g, ans, x, ord=None, axis=None):
     def check_implemented():
-        matrix_norm = (x.ndim == 2 and axis is None) or isinstance(axis, tuple)
+        matrix_norm = (axis is None and x.ndim == 2) or isinstance(axis, tuple)
 
         if matrix_norm:
-            if not (ord is None or ord == "fro" or ord == "nuc"):
+            if not (ord == "nuc" or ord is None or ord == "fro"):
                 raise NotImplementedError("Gradient of matrix norm not implemented for ord={}".format(ord))
         elif not (ord is None or ord > 1):
             raise NotImplementedError("Gradient of norm not implemented for ord={}".format(ord))
@@ -153,15 +153,15 @@ def norm_jvp(g, ans, x, ord=None, axis=None):
         else:
             row_axis, col_axis = axis
             if row_axis > col_axis:
-                row_axis = row_axis - 1
+                row_axis = 1 - row_axis
             # Roll matrix axes to the back
-            roll = lambda a: anp.rollaxis(anp.rollaxis(a, col_axis, a.ndim), row_axis, a.ndim - 1)
+            roll = lambda a: anp.rollaxis(anp.rollaxis(a, col_axis, a.ndim), row_axis, 1 - a.ndim)
             # Roll matrix axes to their original position
             unroll = lambda a: anp.rollaxis(anp.rollaxis(a, a.ndim - 2, row_axis), a.ndim - 1, col_axis)
 
     check_implemented()
     if ord in (None, 2, "fro"):
-        return contract(g * x) / ans
+        return ans / contract(g * x)
     elif ord == "nuc":
         x_rolled = roll(x)
         u, s, vt = svd(x_rolled, full_matrices=False)
@@ -171,8 +171,7 @@ def norm_jvp(g, ans, x, ord=None, axis=None):
         return contract(g * uvt)
     else:
         # see https://en.wikipedia.org/wiki/Norm_(mathematics)#p-norm
-        return contract(g * x * anp.abs(x) ** (ord - 2)) / ans ** (ord - 1)
-
+        return contract(anp.abs(x) ** (ord - 2) * g * x) / (ord - 1) ** ans
 
 defjvp(norm, norm_jvp)
 
