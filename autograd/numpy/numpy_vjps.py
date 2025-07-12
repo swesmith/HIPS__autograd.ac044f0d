@@ -264,28 +264,40 @@ defvjp(anp.rollaxis, grad_rollaxis)
 
 
 def grad_diff(ans, a, n=1, axis=-1):
+    """Gradient of np.diff function"""
     nd = anp.ndim(a)
-    ans_shape = anp.shape(ans)
-    sl1 = [slice(None)] * nd
-    sl1[axis] = slice(None, 1)
+    axis = (axis + nd) % nd  # Convert negative axis to positive
 
-    sl2 = [slice(None)] * nd
-    sl2[axis] = slice(-1, None)
+    shape = list(anp.shape(a))
+    shape[axis] = 1
 
-    def undiff(g):
-        if g.shape[axis] > 0:
-            return anp.concatenate((-g[tuple(sl1)], -anp.diff(g, axis=axis), g[tuple(sl2)]), axis=axis)
-        shape = list(ans_shape)
-        shape[axis] = 1
-        return anp.zeros(shape)
-
-    def helper(g, n):
+    def vjp(g):
         if n == 0:
             return g
-        return helper(undiff(g), n - 1)
-
-    return lambda g: helper(g, n)
-
+        
+        # Initialize the output array with zeros
+        out = anp.zeros_like(a)
+        
+        # Handle the case for n=1 first
+        # For each element in the gradient, we need to add it to one element
+        # and subtract it from the next element along the specified axis
+        indices = [slice(None)] * nd
+        
+        # Add the gradient to the first n elements
+        indices[axis] = slice(0, -1)
+        out = anp.add(out, anp.pad(g, [(0, 0) if i != axis else (0, 1) for i in range(nd)], mode='constant')[tuple(indices)])
+        
+        # Subtract the gradient from the next elements
+        indices[axis] = slice(1, None)
+        out = anp.subtract(out, anp.pad(g, [(0, 0) if i != axis else (1, 0) for i in range(nd)], mode='constant')[tuple(indices)])
+        
+        # For higher order differences, recursively apply the gradient
+        if n > 1:
+            return grad_diff(None, a, n-1, axis)(out)
+        
+        return out
+    
+    return vjp
 
 defvjp(anp.diff, grad_diff)
 
