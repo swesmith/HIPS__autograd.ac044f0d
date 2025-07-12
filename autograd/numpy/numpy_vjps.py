@@ -492,16 +492,15 @@ def grad_np_std(ans, x, axis=None, ddof=0, keepdims=False):
     def vjp(g):
         if iscomplex:
             g = g + 0j
-        g_repeated, num_reps = repeat_to_match_shape(
-            g, shape, dtype, axis, keepdims
-        )  # Avoid division by zero.
         if num_reps <= 1:
             return g_repeated * 0.0
         else:
             g_repeated, num_reps = repeat_to_match_shape(g / ans, shape, dtype, axis, keepdims)
             x_minus_mean = anp.conj(x - anp.mean(x, axis=axis, keepdims=True))
             return g_repeated * x_minus_mean / (num_reps - ddof)
-
+        g_repeated, num_reps = repeat_to_match_shape(
+            g, shape, dtype, axis, keepdims
+        )  # Avoid division by zero.
     return vjp
 
 
