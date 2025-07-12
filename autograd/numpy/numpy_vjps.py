@@ -340,20 +340,60 @@ defvjp(anp.gradient, grad_gradient)
 
 def grad_repeat(ans, x, repeats, axis=None):
     shape = anp.shape(x)
-
-    def vjp(g):
-        if axis is None:  # If axis is none, np.repeat() repeats the flattened array.
-            expanded = anp.reshape(g, (anp.prod(shape),) + (repeats,))
-            return anp.reshape(anp.sum(expanded, axis=1, keepdims=False), shape)
+    if axis is None:
+        # When axis is None, x is flattened before repeating
+        # We need to reshape the summed gradient back to the original shape
+        if isinstance(repeats, int):
+            # If repeats is a scalar, each element is repeated the same number of times
+            return lambda g: anp.reshape(
+                anp.repeat(
+                    anp.sum(anp.reshape(g, (-1, repeats)), axis=1),
+                    repeats=1
+                ),
+                shape
+            )
         else:
-            if shape[axis] == 1:  # For this common case, the logic is simple.
-                return anp.sum(g, axis=axis, keepdims=True)
-            else:
-                expanded = anp.reshape(g, shape[0 : axis + 1] + (repeats,) + shape[axis + 1 :])
-                return anp.sum(expanded, axis=axis + 1, keepdims=False)
-
-    return vjp
-
+            # If repeats is an array, we need to segment the gradient and sum each segment
+            x_flat = anp.reshape(x, (-1,))
+            repeats_cumsum = anp.cumsum(repeats)
+            splits = repeats_cumsum[:-1]
+            return lambda g: anp.reshape(
+                anp.concatenate([
+                    anp.sum(anp.split(g, splits), axis=0)
+                ]),
+                shape
+            )
+    else:
+        # When axis is specified, repetition happens along that axis
+        if isinstance(repeats, int):
+            # If repeats is a scalar, reshape gradient to group repeated elements and sum them
+            expanded_shape = list(shape)
+            expanded_shape[axis] *= repeats
+            
+            def vjp(g):
+                reshaped_g = anp.reshape(g, expanded_shape)
+                # Create a new shape for grouping repeated elements
+                new_shape = list(shape)
+                new_shape.insert(axis+1, repeats)
+                # Reshape to group repeated elements, then sum them
+                grouped_g = anp.reshape(reshaped_g, new_shape)
+                return anp.sum(grouped_g, axis=axis+1)
+            
+            return vjp
+        else:
+            # If repeats is an array, we need to segment along the specified axis and sum
+            repeats_cumsum = anp.cumsum(repeats)
+            splits = repeats_cumsum[:-1]
+            
+            def vjp(g):
+                # Split g along the specified axis
+                split_g = anp.split(g, splits, axis=axis)
+                # Sum the split arrays
+                return anp.concatenate([
+                    anp.sum(anp.stack(split_g), axis=0)
+                ])
+            
+            return vjp
 
 defvjp(anp.repeat, grad_repeat)
 
