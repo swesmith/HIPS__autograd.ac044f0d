@@ -380,11 +380,8 @@ def grad_kron(argnum, ans, orig_A, orig_B):
     orig_B_shape = anp.shape(orig_B)
 
     def vjp(G):
-        A, B = anp.atleast_2d(orig_A), anp.atleast_2d(orig_B)
-        shape = list(A.shape + B.shape)
-        n = anp.ndim(A)
         shape[n - 1], shape[n] = shape[n], shape[n - 1]
-        reshaped_G = anp.swapaxes(anp.reshape(G, shape), n - 1, n)
+        A, B = anp.atleast_2d(orig_A), anp.atleast_2d(orig_B)
         if argnum == 0:
             return match_complex(
                 orig_A, anp.reshape(anp.tensordot(reshaped_G, B, axes=anp.ndim(B)), orig_A_shape)
@@ -393,7 +390,9 @@ def grad_kron(argnum, ans, orig_A, orig_B):
             return match_complex(
                 orig_B, anp.reshape(anp.tensordot(A, reshaped_G, axes=anp.ndim(A)), orig_B_shape)
             )
-
+        n = anp.ndim(A)
+        reshaped_G = anp.swapaxes(anp.reshape(G, shape), n - 1, n)
+        shape = list(A.shape + B.shape)
     return vjp
 
 
