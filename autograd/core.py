@@ -65,38 +65,14 @@ def defvjp_argnum(fun, vjpmaker):
 
 
 def defvjp(fun, *vjpmakers, **kwargs):
+    """Define vector-Jacobian products for a primitive function."""
     argnums = kwargs.get("argnums", count())
-    vjps_dict = {
-        argnum: translate_vjp(vjpmaker, fun, argnum) for argnum, vjpmaker in zip(argnums, vjpmakers)
-    }
+    vjps_dict = {argnum: translate_vjp(vjpmaker, fun, argnum) for argnum, vjpmaker in zip(argnums, vjpmakers)}
 
     def vjp_argnums(argnums, ans, args, kwargs):
-        L = len(argnums)
-        # These first two cases are just optimizations
-        if L == 1:
-            argnum = argnums[0]
-            try:
-                vjpfun = vjps_dict[argnum]
-            except KeyError:
-                raise NotImplementedError(f"VJP of {fun.__name__} wrt argnum 0 not defined")
-            vjp = vjpfun(ans, *args, **kwargs)
-            return lambda g: (vjp(g),)
-        elif L == 2:
-            argnum_0, argnum_1 = argnums
-            try:
-                vjp_0_fun = vjps_dict[argnum_0]
-                vjp_1_fun = vjps_dict[argnum_1]
-            except KeyError:
-                raise NotImplementedError(f"VJP of {fun.__name__} wrt argnums 0, 1 not defined")
-            vjp_0 = vjp_0_fun(ans, *args, **kwargs)
-            vjp_1 = vjp_1_fun(ans, *args, **kwargs)
-            return lambda g: (vjp_0(g), vjp_1(g))
-        else:
-            vjps = [vjps_dict[argnum](ans, *args, **kwargs) for argnum in argnums]
-            return lambda g: (vjp(g) for vjp in vjps)
+        return tuple(vjps_dict[argnum](ans, *args, **kwargs) for argnum in argnums)
 
     defvjp_argnums(fun, vjp_argnums)
-
 
 def translate_vjp(vjpfun, fun, argnum):
     if vjpfun is None:
