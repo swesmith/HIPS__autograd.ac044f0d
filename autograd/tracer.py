@@ -37,26 +37,22 @@ def primitive(f_raw):
     """
     Wraps a function so that its gradient can be specified and its invocation
     can be recorded. For examples, see the docs."""
-
     @wraps(f_raw)
     def f_wrapped(*args, **kwargs):
-        boxed_args, trace, node_constructor = find_top_boxed_args(args)
-        if boxed_args:
-            argvals = subvals(args, [(argnum, box._value) for argnum, box in boxed_args])
-            if f_wrapped in notrace_primitives[node_constructor]:
-                return f_wrapped(*argvals, **kwargs)
-            parents = tuple(box._node for _, box in boxed_args)
-            argnums = tuple(argnum for argnum, _ in boxed_args)
-            ans = f_wrapped(*argvals, **kwargs)
-            node = node_constructor(ans, f_wrapped, argvals, kwargs, argnums, parents)
-            return new_box(ans, trace, node)
-        else:
-            return f_raw(*args, **kwargs)
-
-    f_wrapped.fun = f_raw
-    f_wrapped._is_autograd_primitive = True
+        argvals = list(map(getval, args))
+        top_boxes, trace, node_type = find_top_boxed_args(args)
+        if not top_boxes:
+            return f_raw(*argvals, **kwargs)
+        
+        if node_type in notrace_primitives.get(trace, []):
+            return f_raw(*argvals, **kwargs)
+        
+        parent_argnums, parents = zip(*top_boxes) if top_boxes else ((), ())
+        node = node_type(f_raw(*argvals, **kwargs), f_wrapped, args, kwargs, parent_argnums, parents)
+        return new_box(node.value, trace, node)
+    
+    f_wrapped._is_primitive = True
     return f_wrapped
-
 
 notrace_primitives = defaultdict(set)
 
