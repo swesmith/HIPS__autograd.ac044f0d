@@ -49,11 +49,20 @@ vstack = row_stack = lambda tup: concatenate([atleast_2d(_m) for _m in tup], axi
 
 
 def hstack(tup):
-    arrs = [atleast_1d(_m) for _m in tup]
-    if arrs[0].ndim == 1:
-        return concatenate(arrs, 0)
-    return concatenate(arrs, 1)
+    """Stack arrays in sequence horizontally (column wise).
 
+    This is equivalent to concatenation along the second axis, except for 1-D
+    arrays where it concatenates along the first axis.
+    """
+    arrs = [array(m) for m in tup]
+    if not arrs:
+        return array([])
+    
+    # Handle 1D arrays differently
+    if arrs[0].ndim == 1:
+        return concatenate(arrs, axis=0)
+    else:
+        return concatenate(arrs, axis=1)
 
 def column_stack(tup):
     arrays = []
