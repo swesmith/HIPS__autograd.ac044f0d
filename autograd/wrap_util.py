@@ -8,20 +8,22 @@ def unary_to_nary(unary_operator):
 
         @wrap_nary_f(fun, unary_operator, argnum)
         def nary_f(*args, **kwargs):
-            @wraps(fun)
-            def unary_f(x):
-                if isinstance(argnum, int):
-                    subargs = subvals(args, [(argnum, x)])
-                else:
-                    subargs = subvals(args, zip(argnum, x))
-                return fun(*subargs, **kwargs)
-
+            """TODO: Implement this function"""
             if isinstance(argnum, int):
-                x = args[argnum]
+                argnum_tuple = (argnum,)
             else:
-                x = tuple(args[i] for i in argnum)
-            return unary_operator(unary_f, x, *nary_op_args, **nary_op_kwargs)
-
+                argnum_tuple = argnum
+    
+            def apply_operator(i, x):
+                new_args = subvals(args, [(i, x)])
+                return fun(*new_args, **kwargs)
+    
+            if len(argnum_tuple) == 1:
+                i = argnum_tuple[0]
+                return unary_operator(lambda x: apply_operator(i, x))(*args[i], *nary_op_args, **nary_op_kwargs)
+            else:
+                return tuple(unary_operator(lambda x: apply_operator(i, x))(*args[i], *nary_op_args, **nary_op_kwargs)
+                            for i in argnum_tuple)
         return nary_f
 
     return nary_operator
