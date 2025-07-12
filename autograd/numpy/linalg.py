@@ -287,7 +287,6 @@ def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
 
         else:
             u = usv[0]
-            s = usv[1]
             v = anp.conj(T(usv[2]))
 
             m, n = a.shape[-2:]
@@ -306,12 +305,9 @@ def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
             vtgv = _dot(T(v), gv)
             t1 = (f * (utgu - anp.conj(T(utgu)))) * s[..., anp.newaxis, :]
             t1 = t1 + i * gs[..., :, anp.newaxis]
-            t1 = t1 + s[..., :, anp.newaxis] * (f * (vtgv - anp.conj(T(vtgv))))
 
             if anp.iscomplexobj(u):
                 t1 = t1 + 1j * anp.imag(_diag(utgu)) / s[..., anp.newaxis, :]
-
-            t1 = _dot(_dot(anp.conj(u), t1), T(v))
 
             if m < n:
                 i_minus_vvt = anp.reshape(
@@ -331,7 +327,6 @@ def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
                 t1 = t1 + T(_dot(_dot(v / s[..., anp.newaxis, :], T(gu)), i_minus_uut))
 
                 return t1
-
     return vjp
 
 
