@@ -374,9 +374,6 @@ defvjp(anp.tile, grad_tile)
 
 
 def grad_kron(argnum, ans, orig_A, orig_B):
-    # kron has different promotion rules than dot. the reshapes are necessary if
-    # and only if (1) orig_B is 1D or (2) orig_A and/or orig_B are 0D
-    orig_A_shape = anp.shape(orig_A)
     orig_B_shape = anp.shape(orig_B)
 
     def vjp(G):
@@ -395,7 +392,9 @@ def grad_kron(argnum, ans, orig_A, orig_B):
             )
 
     return vjp
-
+    # kron has different promotion rules than dot. the reshapes are necessary if
+    # and only if (1) orig_B is 1D or (2) orig_A and/or orig_B are 0D
+    orig_A_shape = anp.shape(orig_A)
 
 defvjp(anp.kron, partial(grad_kron, 0), partial(grad_kron, 1))
 
