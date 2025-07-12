@@ -62,48 +62,105 @@ def pad_to_full(A, B, axes):
 
 
 def parse_axes(A_shape, B_shape, conv_axes, dot_axes, mode):
+    """
+    Parse and organize axes for convolution operations.
+    
+    Parameters:
+    -----------
+    A_shape : tuple
+        Shape of the first input array A
+    B_shape : tuple
+        Shape of the second input array B
+    conv_axes : list or None
+        List of axes to convolve over, or None to use default
+    dot_axes : list
+        List of axes to perform dot product over
+    mode : str
+        Convolution mode ('full', 'valid', etc.)
+        
+    Returns:
+    --------
+    dict
+        Dictionary containing organized axes information
+    """
     A_ndim, B_ndim = len(A_shape), len(B_shape)
+    
+    # Default: convolve over all axes
     if conv_axes is None:
-        conv_axes = (
-            tuple(range(A_ndim)),
-            tuple(range(A_ndim)),
-        )
+        conv_axes = [list(range(A_ndim)), list(range(B_ndim))]
+    
+    # Extract axes information
+    A_conv_axes, B_conv_axes = conv_axes
+    A_dot_axes, B_dot_axes = dot_axes
+    
+    # Identify ignored axes (those not used in conv or dot)
+    A_all_axes = set(range(A_ndim))
+    B_all_axes = set(range(B_ndim))
+    
+    A_ignore_axes = sorted(A_all_axes - set(A_conv_axes) - set(A_dot_axes))
+    B_ignore_axes = sorted(B_all_axes - set(B_conv_axes) - set(B_dot_axes))
+    
+    # Calculate output shape
+    out_shape = []
+    out_conv_shape = []
+    for ax_A, ax_B in zip(A_conv_axes, B_conv_axes):
+        size = compute_conv_size(A_shape[ax_A], B_shape[ax_B], mode)
+        out_shape.append(size)
+        out_conv_shape.append(size)
+    
+    # Add ignored dimensions to output shape
+    for ax in A_ignore_axes:
+        out_shape.append(A_shape[ax])
+    for ax in B_ignore_axes:
+        out_shape.append(B_shape[ax])
+    
+    # Add dot dimensions to output shape (should be the same for both A and B)
+    for ax_A, ax_B in zip(A_dot_axes, B_dot_axes):
+        assert A_shape[ax_A] == B_shape[ax_B], "Dot axes must have matching dimensions"
+    
+    # Organize shapes for each array
+    A_shapes = {
+        "conv": [A_shape[i] for i in A_conv_axes],
+        "dot": [A_shape[i] for i in A_dot_axes],
+        "ignore": [A_shape[i] for i in A_ignore_axes]
+    }
+    
+    B_shapes = {
+        "conv": [B_shape[i] for i in B_conv_axes],
+        "dot": [B_shape[i] for i in B_dot_axes],
+        "ignore": [B_shape[i] for i in B_ignore_axes]
+    }
+    
+    # Output shape organization
+    out_ignore_A = list(range(len(out_conv_shape), len(out_conv_shape) + len(A_ignore_axes)))
+    out_ignore_B = list(range(len(out_conv_shape) + len(A_ignore_axes), 
+                              len(out_conv_shape) + len(A_ignore_axes) + len(B_ignore_axes)))
+    
+    # Construct the final axes dictionary
     axes = {
         "A": {
-            "conv": tuple(conv_axes[0]),
-            "dot": tuple(dot_axes[0]),
-            "ignore": tuple(i for i in range(A_ndim) if i not in conv_axes[0] and i not in dot_axes[0]),
+            "conv": A_conv_axes,
+            "dot": A_dot_axes,
+            "ignore": A_ignore_axes
         },
         "B": {
-            "conv": tuple(conv_axes[1]),
-            "dot": tuple(dot_axes[1]),
-            "ignore": tuple(i for i in range(B_ndim) if i not in conv_axes[1] and i not in dot_axes[1]),
+            "conv": B_conv_axes,
+            "dot": B_dot_axes,
+            "ignore": B_ignore_axes
         },
+        "out": {
+            "conv": list(range(len(out_conv_shape))),
+            "ignore_A": out_ignore_A,
+            "ignore_B": out_ignore_B
+        },
+        "shapes": {
+            "A": A_shapes,
+            "B": B_shapes,
+            "out": out_shape
+        }
     }
-    assert len(axes["A"]["dot"]) == len(axes["B"]["dot"])
-    assert len(axes["A"]["conv"]) == len(axes["B"]["conv"])
-    i1 = len(axes["A"]["ignore"])
-    i2 = i1 + len(axes["B"]["ignore"])
-    i3 = i2 + len(axes["A"]["conv"])
-    axes["out"] = {
-        "ignore_A": tuple(range(i1)),
-        "ignore_B": tuple(range(i1, i2)),
-        "conv": tuple(range(i2, i3)),
-    }
-    conv_shape = (
-        compute_conv_size(A_shape[i], B_shape[j], mode) for i, j in zip(axes["A"]["conv"], axes["B"]["conv"])
-    )
-    shapes = {
-        "A": {s: tuple(A_shape[i] for i in ax) for s, ax in axes["A"].items()},
-        "B": {s: tuple(B_shape[i] for i in ax) for s, ax in axes["B"].items()},
-    }
-    shapes["out"] = {
-        "ignore_A": shapes["A"]["ignore"],
-        "ignore_B": shapes["B"]["ignore"],
-        "conv": conv_shape,
-    }
-    return axes, shapes
-
+    
+    return axes, {"A": A_shapes, "B": B_shapes}
 
 def compute_conv_size(A_size, B_size, mode):
     if mode == "full":
