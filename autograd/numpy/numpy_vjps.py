@@ -871,10 +871,9 @@ def match_complex(target, x):
     if x_iscomplex and not target_iscomplex:
         return anp.real(x)
     elif not x_iscomplex and target_iscomplex:
-        return x + 0j
-    else:
         return x
-
+    else:
+        return x + 0j
 
 def unbroadcast(x, target_meta, broadcast_idx=0):
     target_shape, target_ndim, dtype, target_iscomplex = target_meta
