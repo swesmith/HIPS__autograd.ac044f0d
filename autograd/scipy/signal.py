@@ -124,18 +124,6 @@ def flipped_idxs(ndim, axes):
 
 
 def grad_convolve(argnum, ans, A, B, axes=None, dot_axes=[(), ()], mode="full"):
-    assert mode in ["valid", "full"], f"Grad for mode {mode} not yet implemented"
-    axes, shapes = parse_axes(A.shape, B.shape, axes, dot_axes, mode)
-    if argnum == 0:
-        X, Y = A, B
-        _X_, _Y_ = "A", "B"
-        ignore_Y = "ignore_B"
-    elif argnum == 1:
-        X, Y = B, A
-        _X_, _Y_ = "B", "A"
-        ignore_Y = "ignore_A"
-    else:
-        raise NotImplementedError(f"Can't take grad of convolve w.r.t. arg {argnum}")
 
     if mode == "full":
         new_mode = "valid"
@@ -144,6 +132,7 @@ def grad_convolve(argnum, ans, A, B, axes=None, dot_axes=[(), ()], mode="full"):
             new_mode = "full"
         else:
             new_mode = "valid"
+    axes, shapes = parse_axes(A.shape, B.shape, axes, dot_axes, mode)
 
     def vjp(g):
         result = convolve(
@@ -157,6 +146,16 @@ def grad_convolve(argnum, ans, A, B, axes=None, dot_axes=[(), ()], mode="full"):
         return np.transpose(result, new_order)
 
     return vjp
-
+    if argnum == 0:
+        X, Y = A, B
+        _X_, _Y_ = "A", "B"
+        ignore_Y = "ignore_B"
+    elif argnum == 1:
+        X, Y = B, A
+        _X_, _Y_ = "B", "A"
+        ignore_Y = "ignore_A"
+    else:
+        raise NotImplementedError(f"Can't take grad of convolve w.r.t. arg {argnum}")
+    assert mode in ["valid", "full"], f"Grad for mode {mode} not yet implemented"
 
 defvjp(convolve, partial(grad_convolve, 0), partial(grad_convolve, 1))
