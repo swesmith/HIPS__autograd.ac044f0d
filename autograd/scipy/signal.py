@@ -8,40 +8,120 @@ from autograd.extend import defvjp, primitive
 
 
 @primitive
-def convolve(A, B, axes=None, dot_axes=[(), ()], mode="full"):
-    assert mode in ["valid", "full"], f"Mode {mode} not yet implemented"
-    if axes is None:
-        axes = [list(range(A.ndim)), list(range(A.ndim))]
-    wrong_order = any([B.shape[ax_B] < A.shape[ax_A] for ax_A, ax_B in zip(*axes)])
-    if wrong_order:
-        if mode == "valid" and not all([B.shape[ax_B] <= A.shape[ax_A] for ax_A, ax_B in zip(*axes)]):
-            raise Exception("One array must be larger than the other along all convolved dimensions")
-        elif mode != "full" or B.size <= A.size:  # Tie breaker
-            i1 = B.ndim - len(dot_axes[1]) - len(axes[1])  # B ignore
-            i2 = i1 + A.ndim - len(dot_axes[0]) - len(axes[0])  # A ignore
-            i3 = i2 + len(axes[0])
-            ignore_B = list(range(i1))
-            ignore_A = list(range(i1, i2))
-            conv = list(range(i2, i3))
-            return convolve(B, A, axes=axes[::-1], dot_axes=dot_axes[::-1], mode=mode).transpose(
-                ignore_A + ignore_B + conv
-            )
-
-    if mode == "full":
-        B = pad_to_full(B, A, axes[::-1])
-    B_view_shape = list(B.shape)
-    B_view_strides = list(B.strides)
-    flipped_idxs = [slice(None)] * A.ndim
-    for ax_A, ax_B in zip(*axes):
-        B_view_shape.append(abs(B.shape[ax_B] - A.shape[ax_A]) + 1)
-        B_view_strides.append(B.strides[ax_B])
-        B_view_shape[ax_B] = A.shape[ax_A]
-        flipped_idxs[ax_A] = slice(None, None, -1)
-    B_view = as_strided(B, B_view_shape, B_view_strides)
-    A_view = A[tuple(flipped_idxs)]
-    all_axes = [list(axes[i]) + list(dot_axes[i]) for i in [0, 1]]
-    return einsum_tensordot(A_view, B_view, all_axes)
-
+def convolve(A, B, axes=None, dot_axes=[(), ()], mode='full'):
+    """Convolve tensors A and B along specified axes.
+    
+    Parameters:
+    -----------
+    A, B : numpy arrays
+        The arrays to convolve
+    axes : tuple of tuples, optional
+        Axes to convolve over, specified as (A_axes, B_axes)
+    dot_axes : tuple of tuples, optional
+        Axes to contract over (like tensordot), specified as (A_axes, B_axes)
+    mode : {'full', 'valid', 'same'}, optional
+        'full' : returns the full convolution
+        'valid' : returns only the valid region (no padding)
+        'same' : returns an output of the same size as A
+        
+    Returns:
+    --------
+    numpy array
+        The convolution result
+    """
+    # Parse axes and shapes
+    axes_dict, shapes = parse_axes(A.shape, B.shape, axes, dot_axes, mode)
+    
+    # Flip B for convolution (correlation vs convolution)
+    B_flip = B[flipped_idxs(B.ndim, axes_dict["B"]["conv"])]
+    
+    # Handle different convolution modes
+    if mode == 'full':
+        # Pad A to get full convolution
+        A_padded = pad_to_full(A, B, (axes_dict["A"]["conv"], axes_dict["B"]["conv"]))
+        
+        # Prepare output array
+        out_shape = tuple(shapes["out"]["ignore_A"]) + tuple(shapes["out"]["ignore_B"]) + tuple(shapes["out"]["conv"])
+        result = npo.zeros(out_shape)
+        
+        # Get strides for sliding window
+        A_strides = A_padded.strides
+        window_shape = tuple(B.shape[i] for i in axes_dict["B"]["conv"])
+        
+        # Iterate over all possible positions
+        for idx in npo.ndindex(*shapes["out"]["conv"]):
+            # Create slices for the current position
+            slices = [slice(None)] * A_padded.ndim
+            for i, (ax_A, ax_B) in enumerate(zip(axes_dict["A"]["conv"], axes_dict["B"]["conv"])):
+                slices[ax_A] = slice(idx[i], idx[i] + B.shape[ax_B])
+            
+            # Extract window and compute dot product
+            window = A_padded[tuple(slices)]
+            dot_result = einsum_tensordot(window, B_flip, 
+                                         (axes_dict["A"]["dot"], axes_dict["B"]["dot"]))
+            
+            # Place result in output array
+            out_slices = [slice(None)] * len(out_shape)
+            for i in range(len(idx)):
+                out_slices[i + len(shapes["out"]["ignore_A"]) + len(shapes["out"]["ignore_B"])] = idx[i]
+            result[tuple(out_slices)] = dot_result
+            
+        return result
+    
+    elif mode == 'valid':
+        # Determine which array is larger for valid convolution
+        A_larger = all(a_size >= b_size for a_size, b_size in 
+                      zip(shapes["A"]["conv"], shapes["B"]["conv"]))
+        
+        if A_larger:
+            # Prepare output array
+            out_shape = tuple(shapes["out"]["ignore_A"]) + tuple(shapes["out"]["ignore_B"]) + tuple(shapes["out"]["conv"])
+            result = npo.zeros(out_shape)
+            
+            # Iterate over valid positions
+            for idx in npo.ndindex(*shapes["out"]["conv"]):
+                # Create slices for the current position
+                slices = [slice(None)] * A.ndim
+                for i, (ax_A, ax_B) in enumerate(zip(axes_dict["A"]["conv"], axes_dict["B"]["conv"])):
+                    slices[ax_A] = slice(idx[i], idx[i] + B.shape[ax_B])
+                
+                # Extract window and compute dot product
+                window = A[tuple(slices)]
+                dot_result = einsum_tensordot(window, B_flip, 
+                                             (axes_dict["A"]["dot"], axes_dict["B"]["dot"]))
+                
+                # Place result in output array
+                out_slices = [slice(None)] * len(out_shape)
+                for i in range(len(idx)):
+                    out_slices[i + len(shapes["out"]["ignore_A"]) + len(shapes["out"]["ignore_B"])] = idx[i]
+                result[tuple(out_slices)] = dot_result
+                
+            return result
+        else:
+            # If B is larger, swap roles and use the same logic
+            return convolve(B, A, axes=(axes[1], axes[0]), 
+                           dot_axes=(dot_axes[1], dot_axes[0]), mode='valid')
+    
+    elif mode == 'same':
+        # Compute full convolution first
+        full_result = convolve(A, B, axes, dot_axes, mode='full')
+        
+        # Calculate padding to extract 'same' size output
+        pad_sizes = []
+        for a_size, b_size in zip(shapes["A"]["conv"], shapes["B"]["conv"]):
+            pad_size = (b_size - 1) // 2
+            pad_sizes.append(pad_size)
+        
+        # Create slices to extract the 'same' size region
+        slices = [slice(None)] * full_result.ndim
+        offset = len(shapes["out"]["ignore_A"]) + len(shapes["out"]["ignore_B"])
+        for i, pad in enumerate(pad_sizes):
+            slices[offset + i] = slice(pad, pad + shapes["A"]["conv"][i])
+        
+        return full_result[tuple(slices)]
+    
+    else:
+        raise ValueError(f"Mode {mode} not recognized. Use 'full', 'valid', or 'same'.")
 
 def einsum_tensordot(A, B, axes, reverse=False):
     # Does tensor dot product using einsum, which shouldn't require a copy.
