@@ -410,18 +410,17 @@ defvjp(anp.transpose, grad_transpose)
 
 
 def repeat_to_match_shape(g, shape, dtype, axis, keepdims):
+    axis = list(axis) if isinstance(axis, tuple) else axis
     """Returns the array g repeated along axis to fit vector space vs.
     Also returns the number of repetitions of the array."""
+    new_shape = onp.array(shape)
     if shape == ():
         return g, 1
-    axis = list(axis) if isinstance(axis, tuple) else axis
-    new_shape = onp.array(shape)
     new_shape[axis] = 1
-    num_reps = onp.prod(onp.array(shape)[axis])
     # Can't use broadcast_to because of numpy bug: https://github.com/numpy/numpy/issues/9165
     # return anp.broadcast_to(anp.reshape(g, new_shape), shape), num_reps
     return anp.reshape(g, new_shape) + onp.zeros(shape, dtype=dtype), num_reps
-
+    num_reps = onp.prod(onp.array(shape)[axis])
 
 def grad_broadcast_to(ans, x, new_shape):
     old_shape = anp.shape(x)
