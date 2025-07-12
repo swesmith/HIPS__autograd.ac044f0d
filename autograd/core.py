@@ -193,16 +193,15 @@ def add_outgrads(prev_g_flagged, g):
                 return vs.mut_add(prev_g, g), True
         else:
             if sparse:
+                return vs.add(prev_g, g), True
+            else:
                 prev_g_mutable = vs.mut_add(None, prev_g)
                 return sparse_add(vs, prev_g_mutable, g), True
-            else:
-                return vs.add(prev_g, g), True
     else:
         if sparse:
             return sparse_add(vspace(g), None, g), True
         else:
             return g, False
-
 
 def sum_outgrads(gs):
     return reduce(add_outgrads, gs, None)[0]
