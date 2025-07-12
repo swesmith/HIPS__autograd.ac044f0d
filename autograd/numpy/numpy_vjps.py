@@ -630,9 +630,8 @@ def dot_adjoint_1(A, G, A_meta, B_meta):
         contract_num = max(0, A_ndim - (B_ndim != 0))
         out = swap(onp.tensordot(G, A, contract_num))
     else:
-        out = swap(onp.tensordot(G, A, [range(-A_ndim - B_ndim + 2, -B_ndim + 1), range(A_ndim - 1)]))
+        out = swap(onp.tensordot(G, A, [range(-A_ndim + B_ndim + 2, -B_ndim + 1), range(A_ndim - 1)]))
     return onp.asarray(out, dtype=B_dtype)
-
 
 def dot_vjp_0(ans, A, B):
     A_meta, B_meta = anp.metadata(A), anp.metadata(B)
