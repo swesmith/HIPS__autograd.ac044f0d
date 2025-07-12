@@ -780,13 +780,37 @@ if onp.lib.NumpyVersion(onp.__version__) < "2.0.0":
     defvjp(anp.msort, grad_sort)  # Until multi-D is allowed, these are the same.
 
 
-def grad_partition(ans, x, kth, axis=-1, kind="introselect", order=None):
-    # TODO: Cast input with np.asanyarray()
-    if len(x.shape) > 1:
-        raise NotImplementedError("Gradient of partition not implemented for multi-dimensional arrays.")
-    partition_perm = anp.argpartition(x, kth, axis, kind, order)
-    return lambda g: unpermuter(g, partition_perm)
-
+def grad_partition(ans, x, kth, axis=-1, kind='introselect', order=None):
+    """Gradient of np.partition."""
+    # Get the permutation indices that would rearrange the partitioned array back to its original order
+    # First, get the indices that would sort the original array
+    sort_perm = anp.argsort(x, axis, kind, order)
+    # Then, get the indices that would sort the partitioned array
+    part_perm = anp.argsort(ans, axis, kind, order)
+    # Combine these to get the indices that would "unpartition" the array
+    unpart_perm = anp.zeros_like(sort_perm)
+    unpart_perm[part_perm] = sort_perm
+    
+    # For multi-dimensional arrays, we need to handle the axis parameter
+    if anp.ndim(x) > 1:
+        # Create slices for all dimensions
+        idx = [slice(None)] * anp.ndim(x)
+        # For the specified axis, use the unpartition permutation
+        def vjp(g):
+            result = anp.zeros_like(g)
+            # Apply the unpartitioning along the specified axis
+            if axis == -1:
+                axis_idx = anp.ndim(x) - 1
+            else:
+                axis_idx = axis
+            for i in range(x.shape[axis_idx]):
+                idx[axis_idx] = i
+                result[tuple(idx)] = g[tuple(idx)][unpart_perm[i]]
+            return result
+        return vjp
+    else:
+        # For 1D arrays, simply apply the unpartitioning
+        return lambda g: g[unpart_perm]
 
 defvjp(anp.partition, grad_partition)
 
