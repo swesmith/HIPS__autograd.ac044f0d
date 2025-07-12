@@ -140,22 +140,42 @@ def make_rfft_factors(axes, resshape, facshape, normshape, norm):
     """make the compression factors and compute the normalization
     for irfft and rfft.
     """
-    N = 1.0
-    for n in normshape:
-        N = N * n
-
-    # inplace modification is fine because we produce a constant
-    # which doesn't go into autograd.
-    # For same reason could have used numpy rather than anp.
-    # but we already imported anp, so use it instead.
-    fac = anp.zeros(resshape)
-    fac[...] = 2
-    index = [slice(None)] * len(resshape)
-    if facshape[-1] <= resshape[axes[-1]]:
-        index[axes[-1]] = (0, facshape[-1] - 1)
+    # Initialize factors as ones with the result shape
+    factors = anp.ones(resshape, dtype=complex)
+    
+    # Calculate normalization based on the norm parameter
+    if norm is None or norm == "backward":
+        # No normalization for backward transform
+        normfac = 1.0
+    elif norm == "ortho":
+        # Orthogonal normalization: divide by sqrt of total size
+        normfac = anp.prod([normshape[ax] for ax in axes]) ** 0.5
+    elif norm == "forward":
+        # Forward normalization: divide by total size
+        normfac = anp.prod([normshape[ax] for ax in axes])
     else:
-        index[axes[-1]] = (0,)
-    fac[tuple(index)] = 1
-    if norm is None:
-        fac /= N
-    return fac
+        raise ValueError(f"Invalid norm value: {norm}")
+    
+    # Apply normalization factor
+    factors /= normfac
+    
+    # For real FFTs, we need to account for the compression along the last axis
+    # The last axis in facshape is compressed compared to normshape
+    if len(axes) > 0:
+        last_axis = axes[-1]
+        # For the compressed dimension, we need to multiply by 2 to account for
+        # the energy that would be in the negative frequencies
+        # (except for DC and Nyquist components)
+        if last_axis < len(resshape):
+            compressed_size = facshape[-1]
+            full_size = normshape[-1]
+            
+            # Create slices to index the array
+            slices = [slice(None)] * len(resshape)
+            
+            # For all elements except DC (0) and Nyquist (if present), multiply by 2
+            if compressed_size > 1:
+                slices[last_axis] = slice(1, compressed_size - (full_size % 2 == 0))
+                factors[tuple(slices)] *= 2.0
+    
+    return factors
