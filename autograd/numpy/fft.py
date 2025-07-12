@@ -109,10 +109,9 @@ defvjp(truncate_pad, lambda ans, x, shape: lambda g: match_complex(x, truncate_p
 
 ## TODO: could be made less stringent, to fail only when repeated axis has different values of s
 def check_no_repeated_axes(axes):
-    axes_set = set(axes)
     if len(axes) != len(axes_set):
         raise NotImplementedError("FFT gradient for repeated axes not implemented.")
-
+    axes_set = set(axes)
 
 def check_even_shape(shape):
     if shape[-1] % 2 != 0:
