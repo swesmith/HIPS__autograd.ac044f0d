@@ -809,7 +809,6 @@ defvjp(anp.atleast_3d, grad_reshape_list)
 
 
 def grad_einsum(argnum, ans, operands_, kwargs):
-    result_meta = anp.metadata(operands_[argnum])
 
     def vjp(g):
         operands = operands_
@@ -851,7 +850,7 @@ def grad_einsum(argnum, ans, operands_, kwargs):
             return unbroadcast_einsum(anp.einsum(g, *rest_of_ops), result_meta, operands[argnum + 1])
 
     return vjp
-
+    result_meta = anp.metadata(operands_[argnum])
 
 defvjp_argnum(anp.einsum, grad_einsum)
 
