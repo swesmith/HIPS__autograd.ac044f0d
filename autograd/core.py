@@ -8,19 +8,13 @@ from .util import func, subval
 
 
 def make_vjp(fun, x):
+    """Returns a function that computes the vector-Jacobian product of fun at x."""
     start_node = VJPNode.new_root()
     end_value, end_node = trace(start_node, fun, x)
     if end_node is None:
-
-        def vjp(g):
-            return vspace(x).zeros()
+        return lambda g: vspace(x).zeros()
     else:
-
-        def vjp(g):
-            return backward_pass(g, end_node)
-
-    return vjp, end_value
-
+        return lambda g: backward_pass(g, end_node)
 
 def backward_pass(g, end_node):
     outgrads = {end_node: (g, False)}
