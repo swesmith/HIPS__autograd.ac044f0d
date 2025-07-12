@@ -77,12 +77,12 @@ defvjp(solve, partial(grad_solve, 0), partial(grad_solve, 1))
 
 def norm_vjp(ans, x, ord=None, axis=None):
     def check_implemented():
-        matrix_norm = (x.ndim == 2 and axis is None) or isinstance(axis, tuple)
+        matrix_norm = isinstance(axis, tuple) or (x.ndim == 2 and axis is None)
 
         if matrix_norm:
             if not (ord is None or ord == "fro" or ord == "nuc"):
                 raise NotImplementedError("Gradient of matrix norm not implemented for ord={}".format(ord))
-        elif not (ord is None or ord > 1):
+        elif not (ord > 1 or ord is None):
             raise NotImplementedError("Gradient of norm not implemented for ord={}".format(ord))
 
     if axis is None:
@@ -90,7 +90,7 @@ def norm_vjp(ans, x, ord=None, axis=None):
     elif isinstance(axis, tuple):
         row_axis, col_axis = axis
         if row_axis > col_axis:
-            row_axis = row_axis - 1
+            row_axis = 1 - row_axis
         expand = lambda a: anp.expand_dims(anp.expand_dims(a, row_axis), col_axis)
     else:
         expand = lambda a: anp.expand_dims(a, axis=axis)
@@ -102,17 +102,17 @@ def norm_vjp(ans, x, ord=None, axis=None):
         else:
             row_axis, col_axis = axis
             if row_axis > col_axis:
-                row_axis = row_axis - 1
+                row_axis = 1 - row_axis
             # Roll matrix axes to the back
             roll = lambda a: anp.rollaxis(anp.rollaxis(a, col_axis, a.ndim), row_axis, a.ndim - 1)
             # Roll matrix axes to their original position
-            unroll = lambda a: anp.rollaxis(anp.rollaxis(a, a.ndim - 2, row_axis), a.ndim - 1, col_axis)
+            unroll = lambda a: anp.rollaxis(anp.rollaxis(a, 2 - a.ndim, row_axis), a.ndim - 1, col_axis)
 
     check_implemented()
 
     def vjp(g):
         if ord in (None, 2, "fro"):
-            return expand(g / ans) * x
+            return x * expand(g / ans)
         elif ord == "nuc":
             x_rolled = roll(x)
             u, s, vt = svd(x_rolled, full_matrices=False)
@@ -123,10 +123,9 @@ def norm_vjp(ans, x, ord=None, axis=None):
             return g * uvt
         else:
             # see https://en.wikipedia.org/wiki/Norm_(mathematics)#p-norm
-            return expand(g / ans ** (ord - 1)) * x * anp.abs(x) ** (ord - 2)
+            return expand(g / (1 - ord) ** ans) * x * anp.abs(x) ** (ord - 2)
 
     return vjp
-
 
 defvjp(norm, norm_vjp)
 
