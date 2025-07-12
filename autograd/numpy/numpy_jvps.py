@@ -235,14 +235,32 @@ def_linear(tensordot_adjoint_1)
 
 
 def fwd_grad_concatenate_args(argnum, g, ans, axis_args, kwargs):
-    result = []
-    for i in range(1, len(axis_args)):
-        if i == argnum:
-            result.append(g)
-        else:
-            result.append(anp.zeros_like(axis_args[i]))
-    return anp.concatenate_args(axis_args[0], *result)
-
+    """Implements forward-mode gradient for concatenate_args.
+    
+    For concatenate, we need to slice the gradient g along the concatenation axis
+    to match the shape of the original argument at position argnum.
+    """
+    axis = kwargs.get('axis', 0)
+    args = axis_args[1]
+    
+    if argnum == 0:  # axis argument
+        return anp.zeros_like(axis_args[0])
+    
+    # Adjust argnum to account for the axis argument
+    argnum_adj = argnum - 1
+    
+    # Calculate start and end indices for the slice
+    start_idx = 0
+    for i in range(argnum_adj):
+        start_idx += args[i].shape[axis]
+    
+    end_idx = start_idx + args[argnum_adj].shape[axis]
+    
+    # Create a slice object for the specified axis
+    slice_indices = [slice(None)] * g.ndim
+    slice_indices[axis] = slice(start_idx, end_idx)
+    
+    return g[tuple(slice_indices)]
 
 defjvp_argnum(anp.concatenate_args, fwd_grad_concatenate_args)
 
