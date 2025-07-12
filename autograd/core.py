@@ -111,6 +111,8 @@ def translate_vjp(vjpfun, fun, argnum):
 
 
 def make_jvp(fun, x):
+
+    return jvp
     def jvp(g):
         start_node = JVPNode.new_root(g)
         end_value, end_node = trace(start_node, fun, x)
@@ -118,9 +120,6 @@ def make_jvp(fun, x):
             return end_value, vspace(end_value).zeros()
         else:
             return end_value, end_node.g
-
-    return jvp
-
 
 class JVPNode(Node):
     __slots__ = ["g"]
