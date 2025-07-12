@@ -132,21 +132,20 @@ defvjp(norm, norm_vjp)
 
 
 def norm_jvp(g, ans, x, ord=None, axis=None):
-    def check_implemented():
-        matrix_norm = (x.ndim == 2 and axis is None) or isinstance(axis, tuple)
-
-        if matrix_norm:
-            if not (ord is None or ord == "fro" or ord == "nuc"):
-                raise NotImplementedError("Gradient of matrix norm not implemented for ord={}".format(ord))
-        elif not (ord is None or ord > 1):
-            raise NotImplementedError("Gradient of norm not implemented for ord={}".format(ord))
-
+    """Jacobian-vector product for the norm function."""
     if axis is None:
-        contract = lambda a: anp.sum(a)
+        expand = lambda a: a
+    elif isinstance(axis, tuple):
+        row_axis, col_axis = axis
+        if row_axis > col_axis:
+            row_axis = row_axis - 1
+        expand = lambda a: anp.expand_dims(anp.expand_dims(a, row_axis), col_axis)
     else:
-        contract = partial(anp.sum, axis=axis)
+        expand = lambda a: anp.expand_dims(a, axis=axis)
 
-    if ord == "nuc":
+    if ord in (None, 2, "fro"):
+        return anp.sum(x * g) / ans
+    elif ord == "nuc":
         if axis is None:
             roll = lambda a: a
             unroll = lambda a: a
@@ -158,21 +157,18 @@ def norm_jvp(g, ans, x, ord=None, axis=None):
             roll = lambda a: anp.rollaxis(anp.rollaxis(a, col_axis, a.ndim), row_axis, a.ndim - 1)
             # Roll matrix axes to their original position
             unroll = lambda a: anp.rollaxis(anp.rollaxis(a, a.ndim - 2, row_axis), a.ndim - 1, col_axis)
-
-    check_implemented()
-    if ord in (None, 2, "fro"):
-        return contract(g * x) / ans
-    elif ord == "nuc":
+        
         x_rolled = roll(x)
+        g_rolled = roll(g)
         u, s, vt = svd(x_rolled, full_matrices=False)
-        uvt_rolled = _dot(u, vt)
-        # Roll the matrix axes back to their correct positions
-        uvt = unroll(uvt_rolled)
-        return contract(g * uvt)
+        
+        # For nuclear norm, the derivative is the dot product with the singular vector product
+        dot_prod = anp.sum(g_rolled * _dot(u, vt))
+        return dot_prod
     else:
-        # see https://en.wikipedia.org/wiki/Norm_(mathematics)#p-norm
-        return contract(g * x * anp.abs(x) ** (ord - 2)) / ans ** (ord - 1)
-
+        # For p-norm, the derivative is a normalized weighted sum
+        abs_x_pow = anp.abs(x) ** (ord - 2)
+        return anp.sum(g * x * abs_x_pow) / ans ** (ord - 1)
 
 defjvp(norm, norm_jvp)
 
