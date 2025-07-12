@@ -112,13 +112,10 @@ def translate_vjp(vjpfun, fun, argnum):
 
 def make_jvp(fun, x):
     def jvp(g):
+        """TODO: Implement this function"""
         start_node = JVPNode.new_root(g)
         end_value, end_node = trace(start_node, fun, x)
-        if end_node is None:
-            return end_value, vspace(end_value).zeros()
-        else:
-            return end_value, end_node.g
-
+        return end_node.g if end_node is not None else vspace(x).zeros()
     return jvp
 
 
