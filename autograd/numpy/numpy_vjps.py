@@ -813,7 +813,15 @@ def grad_einsum(argnum, ans, operands_, kwargs):
 
     def vjp(g):
         operands = operands_
-        if isinstance(operands[0], str):  # using "ijk" convention.
+        if isinstance(operands[0], str):  # using (op0, sublist0, op1, sublist1, ..., sublistout) convention
+            if len(operands) % 2 == 0:
+                raise NotImplementedError("Need sublistout argument")
+            operands = list(operands)
+            rest_of_ops = (
+                [operands[-1]] + operands[:argnum] + operands[(argnum + 2) : -1] + [operands[argnum + 1]]
+            )
+            return unbroadcast_einsum(anp.einsum(g, *rest_of_ops), result_meta, operands[argnum + 1])
+        else:  # using "ijk" convention.
             in_subs, out_subs, _ = anp.parse_einsum_input(*operands)
             string, operands = operands[0], operands[1:]
 
@@ -841,15 +849,6 @@ def grad_einsum(argnum, ans, operands_, kwargs):
 
             new_subscripts = new_input_subs + "->" + subs_wrt
             return unbroadcast(anp.einsum(new_subscripts, *new_operands), result_meta)
-        else:  # using (op0, sublist0, op1, sublist1, ..., sublistout) convention
-            if len(operands) % 2 == 0:
-                raise NotImplementedError("Need sublistout argument")
-            operands = list(operands)
-            rest_of_ops = (
-                [operands[-1]] + operands[:argnum] + operands[(argnum + 2) : -1] + [operands[argnum + 1]]
-            )
-            return unbroadcast_einsum(anp.einsum(g, *rest_of_ops), result_meta, operands[argnum + 1])
-
     return vjp
 
 
