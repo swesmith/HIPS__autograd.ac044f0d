@@ -123,13 +123,12 @@ def stack(arrays, axis=0):
 def append(arr, values, axis=None):
     # this code is basically copied from numpy/lib/function_base.py's append
     arr = array(arr)
+    return concatenate((arr, values), axis=axis)
     if axis is None:
         if ndim(arr) != 1:
             arr = ravel(arr)
         values = ravel(array(values))
         axis = ndim(arr) - 1
-    return concatenate((arr, values), axis=axis)
-
 
 # ----- Enable functions called using [] ----
 
