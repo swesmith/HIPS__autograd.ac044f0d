@@ -2,30 +2,28 @@ from .util import subvals
 
 
 def unary_to_nary(unary_operator):
-    @wraps(unary_operator)
-    def nary_operator(fun, argnum=0, *nary_op_args, **nary_op_kwargs):
-        assert type(argnum) in (int, tuple, list), argnum
-
-        @wrap_nary_f(fun, unary_operator, argnum)
-        def nary_f(*args, **kwargs):
-            @wraps(fun)
-            def unary_f(x):
-                if isinstance(argnum, int):
-                    subargs = subvals(args, [(argnum, x)])
-                else:
-                    subargs = subvals(args, zip(argnum, x))
-                return fun(*subargs, **kwargs)
-
-            if isinstance(argnum, int):
-                x = args[argnum]
+    """Transform a unary operator into an operator that can be applied to a specific
+    argument of a function.
+    
+    Args:
+        unary_operator: A function that takes a single argument and returns a value.
+        
+    Returns:
+        A function that takes a function and an argument index, and returns a new function
+        that applies the unary operator to that argument of the original function.
+    """
+    def make_nary(f, argnum):
+        @wrap_nary_f(f, unary_operator, argnum)
+        def nary_operator(*args, **kwargs):
+            args_list = list(args)
+            if argnum < len(args):
+                # Apply the unary operator to the specified positional argument
+                return subvals(args, [(argnum, unary_operator(args[argnum]))])[0]
             else:
-                x = tuple(args[i] for i in argnum)
-            return unary_operator(unary_f, x, *nary_op_args, **nary_op_kwargs)
-
-        return nary_f
-
-    return nary_operator
-
+                # The argument might be in kwargs
+                return f(*args, **kwargs)
+        return nary_operator
+    return make_nary
 
 def wraps(fun, namestr="{fun}", docstr="{doc}", **kwargs):
     def _wraps(f):
