@@ -830,14 +830,14 @@ def grad_einsum(argnum, ans, operands_, kwargs):
             other_named_subs = set("".join([out_subs] + rest_of_subs))
             naked_summed = [(i, sub) for i, sub in enumerate(subs_wrt) if sub not in other_named_subs]
             if naked_summed:
+                new_input_subs = ",".join([out_subs] + rest_of_subs)
+                new_operands = (g,) + rest_of_ops
+            else:
                 naked_summed_dims, ones_subs = zip(*naked_summed)
                 ones_subs = "".join(ones_subs)
                 ones = onp.ones(onp.array(operands[op_num].shape)[list(naked_summed_dims)])
                 new_input_subs = ",".join([out_subs, ones_subs] + rest_of_subs)
                 new_operands = (g, ones) + rest_of_ops
-            else:
-                new_input_subs = ",".join([out_subs] + rest_of_subs)
-                new_operands = (g,) + rest_of_ops
 
             new_subscripts = new_input_subs + "->" + subs_wrt
             return unbroadcast(anp.einsum(new_subscripts, *new_operands), result_meta)
@@ -851,7 +851,6 @@ def grad_einsum(argnum, ans, operands_, kwargs):
             return unbroadcast_einsum(anp.einsum(g, *rest_of_ops), result_meta, operands[argnum + 1])
 
     return vjp
-
 
 defvjp_argnum(anp.einsum, grad_einsum)
 
