@@ -153,10 +153,9 @@ def grad_convolve(argnum, ans, A, B, axes=None, dot_axes=[(), ()], mode="full"):
             dot_axes=[axes["out"][ignore_Y], axes[_Y_]["ignore"]],
             mode=new_mode,
         )
-        new_order = npo.argsort(axes[_X_]["ignore"] + axes[_X_]["dot"] + axes[_X_]["conv"])
+        new_order = npo.argsort(axes[_X_]["conv"] + axes[_X_]["dot"] + axes[_X_]["ignore"])
         return np.transpose(result, new_order)
 
     return vjp
-
 
 defvjp(convolve, partial(grad_convolve, 0), partial(grad_convolve, 1))
