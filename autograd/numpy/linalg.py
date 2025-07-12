@@ -269,70 +269,76 @@ defvjp(cholesky, grad_cholesky)
 # https://j-towns.github.io/papers/svd-derivative.pdf
 # https://arxiv.org/abs/1909.02659
 def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
+    """Gradient for singular value decomposition."""
+    if not compute_uv:
+        s = usv_
+        return lambda g: _dot(_dot(svd_backward(g[..., anp.newaxis], anp.zeros_like(g[..., anp.newaxis]), 
+                                              anp.zeros_like(g[..., anp.newaxis]), s, full_matrices), 
+                                 anp.ones_like(a)), anp.ones_like(a).swapaxes(-1, -2))
+    
+    u, s, vt = usv_
+    m, n = a.shape[-2:]
+    k = s.shape[-1]
+    
     def vjp(g):
-        usv = usv_
-
-        if not compute_uv:
-            s = usv
-
-            # Need U and V so do the whole svd anyway...
-            usv = svd(a, full_matrices=False)
-            u = usv[0]
-            v = anp.conj(T(usv[2]))
-
-            return _dot(anp.conj(u) * g[..., anp.newaxis, :], T(v))
-
-        elif full_matrices:
-            raise NotImplementedError("Gradient of svd not implemented for full_matrices=True")
-
+        gu, gs, gvt = g
+        
+        # Handle case where gradients are None
+        if gu is None:
+            gu = anp.zeros_like(u)
+        if gs is None:
+            gs = anp.zeros_like(s)
+        if gvt is None:
+            gvt = anp.zeros_like(vt)
+            
+        # Compute F matrix (for singular value interactions)
+        s_mat = s[..., anp.newaxis]
+        s_squared_diff = s_mat.T**2 - s_mat**2
+        # Add a small epsilon to avoid division by zero
+        F = anp.where(anp.abs(s_squared_diff) > 1e-10,
+                      1. / s_squared_diff,
+                      0.)
+        F = F - anp.eye(k) * F  # Zero out diagonal
+        
+        # Compute gradient for singular values
+        ds = gs
+        
+        # Compute gradients for U and V
+        if full_matrices and (m > k or n > k):
+            # For full matrices, we need to handle the extra dimensions
+            gu_padded = anp.zeros_like(u) if gu is None else gu
+            gvt_padded = anp.zeros_like(vt) if gvt is None else gvt
+            
+            # Extract the parts corresponding to singular values
+            gu_relevant = gu_padded[..., :, :k]
+            gvt_relevant = gvt_padded[..., :k, :]
+            
+            # Compute terms for the gradient
+            t1 = _dot(gu_relevant, _diag(s))
+            t2 = _dot(_diag(s), gvt_relevant)
+            t3 = _dot(u[..., :, :k], _dot(F * _dot(T(u[..., :, :k]), gu_relevant), _diag(s)))
+            t4 = _dot(_diag(s), _dot(F * _dot(gvt_relevant, T(vt[..., :k, :])), vt[..., :k, :]))
+            
+            # Combine terms
+            da = t1 + t2 + t3 + t4
+            
+            # Add contribution from singular values
+            da = da + _dot(_dot(u[..., :, :k], _matrix_diag(ds)), vt[..., :k, :])
         else:
-            u = usv[0]
-            s = usv[1]
-            v = anp.conj(T(usv[2]))
-
-            m, n = a.shape[-2:]
-
-            k = anp.min((m, n))
-            # broadcastable identity array with shape (1, 1, ..., 1, k, k)
-            i = anp.reshape(anp.eye(k), anp.concatenate((anp.ones(a.ndim - 2, dtype=int), (k, k))))
-
-            f = 1 / (s[..., anp.newaxis, :] ** 2 - s[..., :, anp.newaxis] ** 2 + i)
-
-            gu = g[0]
-            gs = g[1]
-            gv = anp.conj(T(g[2]))
-
-            utgu = _dot(T(u), gu)
-            vtgv = _dot(T(v), gv)
-            t1 = (f * (utgu - anp.conj(T(utgu)))) * s[..., anp.newaxis, :]
-            t1 = t1 + i * gs[..., :, anp.newaxis]
-            t1 = t1 + s[..., :, anp.newaxis] * (f * (vtgv - anp.conj(T(vtgv))))
-
-            if anp.iscomplexobj(u):
-                t1 = t1 + 1j * anp.imag(_diag(utgu)) / s[..., anp.newaxis, :]
-
-            t1 = _dot(_dot(anp.conj(u), t1), T(v))
-
-            if m < n:
-                i_minus_vvt = anp.reshape(
-                    anp.eye(n), anp.concatenate((anp.ones(a.ndim - 2, dtype=int), (n, n)))
-                ) - _dot(v, anp.conj(T(v)))
-                t1 = t1 + anp.conj(_dot(_dot(u / s[..., anp.newaxis, :], T(gv)), i_minus_vvt))
-
-                return t1
-
-            elif m == n:
-                return t1
-
-            elif m > n:
-                i_minus_uut = anp.reshape(
-                    anp.eye(m), anp.concatenate((anp.ones(a.ndim - 2, dtype=int), (m, m)))
-                ) - _dot(u, anp.conj(T(u)))
-                t1 = t1 + T(_dot(_dot(v / s[..., anp.newaxis, :], T(gu)), i_minus_uut))
-
-                return t1
-
+            # For truncated SVD or when k = min(m, n)
+            t1 = _dot(gu, _diag(s))
+            t2 = _dot(_diag(s), gvt)
+            t3 = _dot(u, _dot(F * _dot(T(u), gu), _diag(s)))
+            t4 = _dot(_diag(s), _dot(F * _dot(gvt, T(vt)), vt))
+            
+            # Combine terms
+            da = t1 + t2 + t3 + t4
+            
+            # Add contribution from singular values
+            da = da + _dot(_dot(u, _matrix_diag(ds)), vt)
+        
+        return da
+    
     return vjp
-
 
 defvjp(svd, grad_svd)
