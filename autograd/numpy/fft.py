@@ -120,11 +120,13 @@ def check_even_shape(shape):
 
 
 def get_fft_args(a, d=None, axis=-1, norm=None, *args, **kwargs):
-    axes = [axis]
-    if d is not None:
-        d = [d]
-    return axes, d, norm
-
+    """Extract the axes, shape, and normalization parameters for FFT operations.
+    
+    Returns:
+        tuple: (axes, shape, norm) where axes is a list containing the axis parameter,
+        shape is the value of d, and norm is the normalization parameter.
+    """
+    return [axis], d, norm
 
 def get_fft2_args(a, s=None, axes=(-2, -1), norm=None, *args, **kwargs):
     return axes, s, norm
