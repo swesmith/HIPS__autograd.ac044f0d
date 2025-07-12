@@ -266,13 +266,12 @@ defjvp(anp.partition, fwd_grad_partition)
 
 
 def atleast_jvpmaker(fun):
+
+    return jvp
     def jvp(g, ans, *arys):
         if len(arys) > 1:
             raise NotImplementedError("Can't handle multiple arguments yet.")
         return fun(g)
-
-    return jvp
-
 
 defjvp(anp.atleast_1d, atleast_jvpmaker(anp.atleast_1d))
 defjvp(anp.atleast_2d, atleast_jvpmaker(anp.atleast_2d))
