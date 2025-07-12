@@ -866,15 +866,15 @@ defvjp(
 
 
 def match_complex(target, x):
-    target_iscomplex = anp.iscomplexobj(target)
-    x_iscomplex = anp.iscomplexobj(x)
-    if x_iscomplex and not target_iscomplex:
-        return anp.real(x)
-    elif not x_iscomplex and target_iscomplex:
-        return x + 0j
-    else:
+    """Match the complex type of x to that of target.
+    
+    If target is complex, ensure x is complex.
+    If target is real, ensure x is real by taking the real part.
+    """
+    if anp.iscomplexobj(target):
         return x
-
+    else:
+        return anp.real(x)
 
 def unbroadcast(x, target_meta, broadcast_idx=0):
     target_shape, target_ndim, dtype, target_iscomplex = target_meta
