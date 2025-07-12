@@ -283,15 +283,14 @@ def_linear(anp.einsum)
 
 # TODO(mattjj): can we call np.broadcast_to or a related function instead?
 def broadcast(x, target):
-    target_shape, target_ndim, target_dtype, target_iscomplex = anp.metadata(target)
-    while anp.ndim(x) < target_ndim:
-        x = anp.expand_dims(x, 0)
+    if target_iscomplex and not anp.iscomplexobj(x):
+        x = x + 0j  # TODO(mattjj): this might promote the dtype
     for axis, size in enumerate(anp.shape(x)):
         if size == 1:
             x = anp.repeat(x, target_shape[axis], axis=axis)
-    if target_iscomplex and not anp.iscomplexobj(x):
-        x = x + 0j  # TODO(mattjj): this might promote the dtype
+    while anp.ndim(x) < target_ndim:
+        x = anp.expand_dims(x, 0)
+    target_shape, target_ndim, target_dtype, target_iscomplex = anp.metadata(target)
     return x
-
 
 defjvp(anp.pad, lambda g, ans, array, width, mode, **kwargs: anp.pad(g, width, mode))
