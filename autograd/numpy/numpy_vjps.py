@@ -877,16 +877,68 @@ def match_complex(target, x):
 
 
 def unbroadcast(x, target_meta, broadcast_idx=0):
-    target_shape, target_ndim, dtype, target_iscomplex = target_meta
-    while anp.ndim(x) > target_ndim:
-        x = anp.sum(x, axis=broadcast_idx)
-    for axis, size in enumerate(target_shape):
-        if size == 1:
-            x = anp.sum(x, axis=axis, keepdims=True)
-    if anp.iscomplexobj(x) and not target_iscomplex:
-        x = anp.real(x)
-    return x
-
+    """Remove broadcasted dimensions by summing.
+    
+    When computing gradients of broadcasted values, we need to sum
+    the gradients along the broadcasted dimensions.
+    
+    Args:
+        x: The array to unbroadcast
+        target_meta: Metadata about the target array, including shape
+        broadcast_idx: Index used for broadcasting (for handling ellipsis)
+    
+    Returns:
+        Array with broadcasted dimensions summed out
+    """
+    target_shape, target_ndim, dtype, _ = target_meta
+    x_shape = anp.shape(x)
+    x_ndim = len(x_shape)
+    
+    # If shapes are identical, no unbroadcasting needed
+    if x_shape == target_shape:
+        return x
+    
+    # Handle scalar case
+    if target_shape == ():
+        return anp.sum(x)
+    
+    # Determine which dimensions to sum over
+    if x_ndim == target_ndim:
+        # Same number of dimensions, identify which ones were broadcasted
+        dims_to_sum = [i for i, (xs, ts) in enumerate(zip(x_shape, target_shape)) if xs != ts]
+        axes = tuple(dims_to_sum)
+        result = anp.sum(x, axis=axes, keepdims=True)
+        
+        # Reshape to target shape
+        result = anp.reshape(result, target_shape)
+        return result
+    
+    # Handle case where x has more dimensions than target
+    elif x_ndim > target_ndim:
+        # Need to sum over the extra dimensions
+        if broadcast_idx == -1:
+            # Ellipsis at the end, sum over leading dims
+            result = x
+            for axis in range(x_ndim - target_ndim):
+                result = anp.sum(result, axis=0, keepdims=False)
+        else:
+            # Ellipsis at the beginning or middle, sum over trailing dims
+            result = x
+            for axis in range(x_ndim - 1, target_ndim - 1, -1):
+                result = anp.sum(result, axis=axis, keepdims=False)
+        
+        # Now handle any broadcasting within the remaining dimensions
+        dims_to_sum = [i for i, (xs, ts) in enumerate(zip(anp.shape(result), target_shape)) if xs != ts]
+        if dims_to_sum:
+            axes = tuple(dims_to_sum)
+            result = anp.sum(result, axis=axes, keepdims=True)
+            result = anp.reshape(result, target_shape)
+        
+        return result
+    
+    # Handle case where x has fewer dimensions than target (shouldn't happen in practice)
+    else:
+        raise ValueError(f"Cannot unbroadcast array of shape {x_shape} to shape {target_shape}")
 
 def unbroadcast_f(target, f):
     target_meta = anp.metadata(target)
