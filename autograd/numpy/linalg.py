@@ -65,12 +65,11 @@ defvjp(pinv, grad_pinv)
 
 
 def grad_solve(argnum, ans, a, b):
-    updim = lambda x: x if x.ndim == a.ndim else x[..., None]
+    """Gradient of solve function with respect to each of its arguments."""
     if argnum == 0:
-        return lambda g: -_dot(updim(solve(T(a), g)), T(updim(ans)))
+        return lambda g: -_dot(_dot(T(ans), T(g)), T(solve(a, anp.eye(a.shape[-1]))))
     else:
-        return lambda g: solve(T(a), g)
-
+        return lambda g: T(solve(T(a), T(g)))
 
 defvjp(solve, partial(grad_solve, 0), partial(grad_solve, 1))
 
