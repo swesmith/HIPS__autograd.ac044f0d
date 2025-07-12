@@ -49,11 +49,10 @@ vstack = row_stack = lambda tup: concatenate([atleast_2d(_m) for _m in tup], axi
 
 
 def hstack(tup):
-    arrs = [atleast_1d(_m) for _m in tup]
     if arrs[0].ndim == 1:
         return concatenate(arrs, 0)
     return concatenate(arrs, 1)
-
+    arrs = [atleast_1d(_m) for _m in tup]
 
 def column_stack(tup):
     arrays = []
