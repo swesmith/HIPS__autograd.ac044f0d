@@ -111,16 +111,15 @@ def translate_vjp(vjpfun, fun, argnum):
 
 
 def make_jvp(fun, x):
+    """Returns a function for computing JVP of fun at x, and the value of fun at x."""
     def jvp(g):
-        start_node = JVPNode.new_root(g)
+        start_node = JVPNode.new_root()
+        start_node.initialize_root(g)
         end_value, end_node = trace(start_node, fun, x)
-        if end_node is None:
-            return end_value, vspace(end_value).zeros()
-        else:
-            return end_value, end_node.g
-
-    return jvp
-
+        return end_node.g if end_node is not None else vspace(end_value).zeros(), end_value
+    
+    _, end_value = trace(Box(x), fun, x)
+    return jvp, end_value
 
 class JVPNode(Node):
     __slots__ = ["g"]
