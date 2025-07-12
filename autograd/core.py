@@ -163,15 +163,15 @@ def defjvp(fun, *jvpfuns, **kwargs):
 
 
 def translate_jvp(jvpfun, fun, argnum):
+    """Processes a variety of JVP function specifications."""
     if jvpfun is None:
-        return lambda g, ans, *a, **k: vspace(ans).zeros()
-    elif jvpfun == "same":
-        return lambda g, ans, *args, **kwargs: fun(*subval(args, argnum, g), **kwargs)
+        return lambda g, ans, *args, **kwargs: vspace(args[argnum]).zeros()
     elif callable(jvpfun):
         return jvpfun
+    elif jvpfun == "same":
+        return identity_jvp
     else:
         raise Exception(f"Bad JVP '{jvpfun}' for '{fun.__name__}'")
-
 
 def def_linear(fun):
     """Flags that a function is linear wrt all args"""
