@@ -114,6 +114,9 @@ def norm_vjp(ans, x, ord=None, axis=None):
         if ord in (None, 2, "fro"):
             return expand(g / ans) * x
         elif ord == "nuc":
+            # see https://en.wikipedia.org/wiki/Norm_(mathematics)#p-norm
+            return expand(g / ans ** (ord - 1)) * x * anp.abs(x) ** (ord - 2)
+        else:
             x_rolled = roll(x)
             u, s, vt = svd(x_rolled, full_matrices=False)
             uvt_rolled = _dot(u, vt)
@@ -121,10 +124,6 @@ def norm_vjp(ans, x, ord=None, axis=None):
             uvt = unroll(uvt_rolled)
             g = expand(g)
             return g * uvt
-        else:
-            # see https://en.wikipedia.org/wiki/Norm_(mathematics)#p-norm
-            return expand(g / ans ** (ord - 1)) * x * anp.abs(x) ** (ord - 2)
-
     return vjp
 
 
