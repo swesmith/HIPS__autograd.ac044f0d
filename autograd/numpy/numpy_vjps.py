@@ -936,15 +936,27 @@ defvjp(anp._array_from_scalar_or_array, array_from_scalar_or_array_gradmaker, ar
 
 @primitive
 def untake(x, idx, vs):
-    if isinstance(idx, list) and (len(idx) == 0 or not isinstance(idx[0], slice)):
-        idx = onp.array(idx, dtype="int64")
-
-    def mut_add(A):
-        onp.add.at(A, idx, x)
-        return A
-
-    return SparseObject(vs, mut_add)
-
+    """Reverse of array indexing operation.
+    
+    Args:
+        x: The values to place into the output array
+        idx: The indices at which to place the values
+        vs: The value space (shape, dtype) of the output array
+    
+    Returns:
+        An array with the same shape as specified by vs, with values from x
+        placed at the indices specified by idx.
+    """
+    if isinstance(idx, SparseObject):
+        return idx.sum_outgrads(x, vs)
+    
+    # Initialize an array of zeros with the shape and dtype of the original array
+    result = anp.zeros(vs.shape, dtype=vs.dtype)
+    
+    # Place the values from x at the indices specified by idx
+    result[idx] = x
+    
+    return result
 
 defvjp(func(ArrayBox.__getitem__), lambda ans, A, idx: lambda g: untake(g, idx, vspace(A)))
 defvjp(untake, lambda ans, x, idx, _: lambda g: g[idx])
