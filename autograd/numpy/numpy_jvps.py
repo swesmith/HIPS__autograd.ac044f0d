@@ -200,19 +200,41 @@ defjvp(anp.std, forward_grad_np_std)
 
 
 def fwd_grad_chooser(g, ans, x, axis=None, keepdims=False):
-    if anp.isscalar(x):
-        return g
-    if not keepdims:
-        if isinstance(axis, int):
-            ans = anp.expand_dims(ans, axis)
-        elif isinstance(axis, tuple):
-            for ax in sorted(axis):
-                ans = anp.expand_dims(ans, ax)
-    chosen_locations = x == ans
-    return anp.sum((g * chosen_locations), axis=axis, keepdims=keepdims) / anp.sum(
-        chosen_locations, axis=axis, keepdims=keepdims
-    )
-
+    """Gradient of max/min functions w.r.t. the input array.
+    
+    The gradient only flows through the elements that achieve the max/min value.
+    For elements that don't achieve the max/min, the gradient is zero.
+    """
+    if axis is None:
+        # For the case where we're taking max/min over the entire array
+        mask = (x == ans)
+        # Count number of elements that achieve the max/min
+        num_selected = anp.sum(mask)
+        # Distribute the gradient evenly among the elements that achieve max/min
+        return g * mask / num_selected
+    else:
+        # For the case where we're taking max/min along specific axes
+        # Reshape ans to have the same shape as x for broadcasting
+        if not keepdims:
+            if isinstance(axis, int):
+                axes = [axis]
+            else:
+                axes = axis
+            expanded_shape = list(x.shape)
+            for ax in sorted(axes):
+                expanded_shape.insert(ax, 1)
+            ans_expanded = anp.reshape(ans, expanded_shape)
+        else:
+            ans_expanded = ans
+            
+        # Create a mask for elements that achieve the max/min
+        mask = (x == ans_expanded)
+        
+        # Count the number of elements that achieve max/min along the specified axis
+        num_selected = anp.sum(mask, axis=axis, keepdims=True)
+        
+        # Distribute the gradient evenly among the elements that achieve max/min
+        return mask * anp.expand_dims(g, axis) / num_selected
 
 defjvp(anp.max, fwd_grad_chooser)
 defjvp(anp.min, fwd_grad_chooser)
