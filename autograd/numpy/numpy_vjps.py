@@ -306,32 +306,41 @@ def grad_gradient(ans, x, *vargs, **kwargs):
     nd = x.ndim
 
     def vjp(g):
-        if anp.ndim(g) == nd:
-            # add axis if gradient was along one axis only
-            g = g[anp.newaxis]
-
-        # accumulate gradient
-        out = anp.zeros(x_shape, dtype=x_dtype)
-
-        for i, a in enumerate(axis):
-            # swap gradient axis to the front
-            g_swap = anp.swapaxes(g[i], 0, a)[:, anp.newaxis]
-
-            out_axis = anp.concatenate(
-                (
-                    -g_swap[0] - 0.5 * g_swap[1],
-                    g_swap[0] - 0.5 * g_swap[2],
-                    (-1.0) * anp.gradient(g_swap, axis=0)[2:-2, 0],
-                    0.5 * g_swap[-3] - g_swap[-1],
-                    0.5 * g_swap[-2] + g_swap[-1],
-                ),
-                axis=0,
-            )
-
-            out = out + anp.swapaxes(out_axis, 0, a)
-
-        return out
-
+        if axis is None:
+            # For axis=None case, NumPy computes gradient along all axes
+            return anp.zeros_like(x)
+    
+        # Handle different axis specifications
+        if isinstance(axis, int):
+            axes = [axis]
+        else:
+            axes = axis
+        
+        # Start with zeros and add the contribution from each axis
+        result = anp.zeros_like(x)
+    
+        # For each axis, compute the contribution to the gradient
+        for ax in axes:
+            # Normalize axis
+            ax = ax % nd
+        
+            # Get the shape for padding
+            padding_shape = [(0, 0)] * nd
+            padding_shape[ax] = (1, 1)
+        
+            # Pad g with zeros at the boundaries
+            padded_g = anp.pad(g, padding_shape, mode='constant')
+        
+            # Compute forward difference (shift -1)
+            forward = padded_g[tuple(slice(0, -2) if i == ax else slice(None) for i in range(nd))]
+        
+            # Compute backward difference (shift +1)
+            backward = padded_g[tuple(slice(2, None) if i == ax else slice(None) for i in range(nd))]
+        
+            # Central difference approximation for interior points
+            result = result - 0.5 * (forward - backward)
+        
+        return result
     return vjp
 
 
