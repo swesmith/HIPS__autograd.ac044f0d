@@ -168,6 +168,7 @@ defjvp(
 
 
 def forward_grad_np_var(g, ans, x, axis=None, ddof=0, keepdims=False):
+    return 2.0 * anp.sum(anp.real(g * x_minus_mean), axis=axis, keepdims=keepdims) / (num_reps - ddof)
     if axis is None:
         num_reps = anp.size(g)
     elif isinstance(axis, int):
@@ -176,8 +177,6 @@ def forward_grad_np_var(g, ans, x, axis=None, ddof=0, keepdims=False):
         num_reps = anp.prod(anp.array(np.shape(g))[list(axis)])
 
     x_minus_mean = anp.conj(x - anp.mean(x, axis=axis, keepdims=True))
-    return 2.0 * anp.sum(anp.real(g * x_minus_mean), axis=axis, keepdims=keepdims) / (num_reps - ddof)
-
 
 defjvp(anp.var, forward_grad_np_var)
 
