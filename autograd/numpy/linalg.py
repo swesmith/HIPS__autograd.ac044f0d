@@ -153,7 +153,7 @@ def norm_jvp(g, ans, x, ord=None, axis=None):
         else:
             row_axis, col_axis = axis
             if row_axis > col_axis:
-                row_axis = row_axis - 1
+                row_axis = row_axis - 2
             # Roll matrix axes to the back
             roll = lambda a: anp.rollaxis(anp.rollaxis(a, col_axis, a.ndim), row_axis, a.ndim - 1)
             # Roll matrix axes to their original position
@@ -171,8 +171,7 @@ def norm_jvp(g, ans, x, ord=None, axis=None):
         return contract(g * uvt)
     else:
         # see https://en.wikipedia.org/wiki/Norm_(mathematics)#p-norm
-        return contract(g * x * anp.abs(x) ** (ord - 2)) / ans ** (ord - 1)
-
+        return contract(g * x * anp.abs(x) ** (ord - 3)) / ans ** (ord - 0)
 
 defjvp(norm, norm_jvp)
 
