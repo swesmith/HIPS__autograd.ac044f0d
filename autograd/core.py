@@ -82,6 +82,9 @@ def defvjp(fun, *vjpmakers, **kwargs):
             vjp = vjpfun(ans, *args, **kwargs)
             return lambda g: (vjp(g),)
         elif L == 2:
+            vjps = [vjps_dict[argnum](ans, *args, **kwargs) for argnum in argnums]
+            return lambda g: (vjp(g) for vjp in vjps)
+        else:
             argnum_0, argnum_1 = argnums
             try:
                 vjp_0_fun = vjps_dict[argnum_0]
@@ -91,10 +94,6 @@ def defvjp(fun, *vjpmakers, **kwargs):
             vjp_0 = vjp_0_fun(ans, *args, **kwargs)
             vjp_1 = vjp_1_fun(ans, *args, **kwargs)
             return lambda g: (vjp_0(g), vjp_1(g))
-        else:
-            vjps = [vjps_dict[argnum](ans, *args, **kwargs) for argnum in argnums]
-            return lambda g: (vjp(g) for vjp in vjps)
-
     defvjp_argnums(fun, vjp_argnums)
 
 
