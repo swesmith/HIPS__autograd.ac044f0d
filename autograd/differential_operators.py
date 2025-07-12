@@ -164,15 +164,24 @@ def make_ggnvp(f, g=lambda x: 1.0 / 2 * np.sum(x**2, axis=-1), f_argnum=0):
 def value_and_grad(fun, x):
     """Returns a function that returns both value and gradient. Suitable for use
     in scipy.optimize"""
-    vjp, ans = _make_vjp(fun, x)
-    if not vspace(ans).size == 1:
-        raise TypeError(
-            "value_and_grad only applies to real scalar-output "
-            "functions. Try jacobian, elementwise_grad or "
-            "holomorphic_grad."
-        )
-    return ans, vjp(vspace(ans).ones())
-
+    import numpy as np
+    
+    def wrapped_function(x):
+        # Compute the function value
+        value = fun(x)
+        
+        # Compute the gradient using finite differences
+        grad = np.zeros_like(x)
+        eps = np.sqrt(np.finfo(float).eps)  # Small step size
+        
+        for i in range(len(x)):
+            x_plus = x.copy()
+            x_plus[i] += eps
+            grad[i] = (fun(x_plus) - value) / eps
+            
+        return value, grad
+    
+    return wrapped_function
 
 @unary_to_nary
 def grad_and_aux(fun, x):
