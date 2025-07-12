@@ -7,15 +7,20 @@ from .wrap_util import wraps
 
 
 def trace(start_node, fun, x):
-    with trace_stack.new_trace() as t:
-        start_box = new_box(x, t, start_node)
-        end_box = fun(start_box)
-        if isbox(end_box) and end_box._trace == start_box._trace:
-            return end_box._value, end_box._node
-        else:
-            warnings.warn("Output seems independent of input.")
-            return end_box, None
-
+    """Trace a function's execution to create a computational graph.
+    
+    Args:
+        start_node: The Node constructor for the root
+        fun: The function to be traced
+        x: The input to the function
+    
+    Returns:
+        The result of applying fun to a boxed version of x
+    """
+    with trace_stack.new_trace() as trace_id:
+        root = start_node.new_root()
+        boxed_x = new_box(x, trace_id, root)
+        return fun(boxed_x)
 
 class Node:
     __slots__ = []
