@@ -182,27 +182,15 @@ def def_linear(fun):
 
 
 def add_outgrads(prev_g_flagged, g):
-    sparse = type(g) in sparse_object_types
-    if prev_g_flagged:
-        vs = vspace(g)
-        prev_g, mutable = prev_g_flagged
-        if mutable:
-            if sparse:
-                return sparse_add(vs, prev_g, g), True
-            else:
-                return vs.mut_add(prev_g, g), True
-        else:
-            if sparse:
-                prev_g_mutable = vs.mut_add(None, prev_g)
-                return sparse_add(vs, prev_g_mutable, g), True
-            else:
-                return vs.add(prev_g, g), True
+    """Add two gradients, handling None values and tracking whether gradients have been processed."""
+    if prev_g_flagged is None:
+        return (g, True)
     else:
-        if sparse:
-            return sparse_add(vspace(g), None, g), True
+        prev_g, flag = prev_g_flagged
+        if type(g) in sparse_object_types or type(prev_g) in sparse_object_types:
+            return (sparse_add(vspace(g), prev_g, g), True)
         else:
-            return g, False
-
+            return (prev_g + g, flag)
 
 def sum_outgrads(gs):
     return reduce(add_outgrads, gs, None)[0]
