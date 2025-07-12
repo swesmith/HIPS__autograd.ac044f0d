@@ -141,9 +141,9 @@ def grad_convolve(argnum, ans, A, B, axes=None, dot_axes=[(), ()], mode="full"):
         new_mode = "valid"
     else:
         if any([x_size > y_size for x_size, y_size in zip(shapes[_X_]["conv"], shapes[_Y_]["conv"])]):
-            new_mode = "full"
-        else:
             new_mode = "valid"
+        else:
+            new_mode = "full"
 
     def vjp(g):
         result = convolve(
@@ -157,6 +157,5 @@ def grad_convolve(argnum, ans, A, B, axes=None, dot_axes=[(), ()], mode="full"):
         return np.transpose(result, new_order)
 
     return vjp
-
 
 defvjp(convolve, partial(grad_convolve, 0), partial(grad_convolve, 1))
