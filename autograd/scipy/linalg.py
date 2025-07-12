@@ -51,55 +51,72 @@ defvjp(
 
 
 def grad_solve_banded(argnum, ans, l_and_u, a, b):
-    updim = lambda x: x if x.ndim == a.ndim else x[..., None]
-
-    def transpose_banded(l_and_u, a):
-        # Compute the transpose of a banded matrix.
-        # The transpose is itself a banded matrix.
-
-        num_rows = a.shape[0]
-
-        shifts = anp.arange(-l_and_u[1], l_and_u[0] + 1)
-
-        T_a = anp.roll(a[:1, :], shifts[0])
-        for rr in range(1, num_rows):
-            T_a = anp.vstack([T_a, anp.flipud(anp.roll(a[rr : rr + 1, :], shifts[rr]))])
-        T_a = anp.flipud(T_a)
-
-        T_l_and_u = anp.flip(l_and_u)
-
-        return T_l_and_u, T_a
-
-    def banded_dot(l_and_u, uu, vv):
-        # Compute tensor product of vectors uu and vv.
-        # Tensor product elements are resticted to the bands specified by l_and_u.
-
-        # TODO: replace the brute-force ravel() by smarter dimension handeling of uu and vv
-
-        # main diagonal
-        banded_uv = anp.ravel(uu) * anp.ravel(vv)
-
-        # stack below the sub-diagonals
-        for rr in range(1, l_and_u[0] + 1):
-            banded_uv_rr = anp.hstack([anp.ravel(uu)[rr:] * anp.ravel(vv)[:-rr], anp.zeros(rr)])
-            banded_uv = anp.vstack([banded_uv, banded_uv_rr])
-
-        # stack above the sup-diagonals
-        for rr in range(1, l_and_u[1] + 1):
-            banded_uv_rr = anp.hstack([anp.zeros(rr), anp.ravel(uu)[:-rr] * anp.ravel(vv)[rr:]])
-            banded_uv = anp.vstack([banded_uv_rr, banded_uv])
-
-        return banded_uv
-
-    T_l_and_u, T_a = transpose_banded(l_and_u, a)
-
+    """Computes the gradient of solve_banded with respect to a or b.
+    
+    Args:
+        argnum: 1 for gradient w.r.t. a, 2 for gradient w.r.t. b
+        ans: The result of solve_banded(l_and_u, a, b)
+        l_and_u: A tuple (l, u) representing the number of lower and upper diagonals
+        a: The banded matrix
+        b: The right-hand side vector or matrix
+    
+    Returns:
+        A function that computes the vector-Jacobian product
+    """
     if argnum == 1:
-        return lambda g: -banded_dot(
-            l_and_u, updim(solve_banded(T_l_and_u, T_a, g)), anp.transpose(updim(ans))
-        )
+        # Gradient with respect to the banded matrix a
+        def vjp(g):
+            # Solve the transposed system
+            x = solve_banded(l_and_u, a, g)
+            
+            # Initialize the gradient array with zeros
+            l, u = l_and_u
+            grad_a = anp.zeros_like(a)
+            
+            # Handle vector b case
+            b_is_vector = b.ndim == 1 or (b.ndim == 2 and b.shape[1] == 1)
+            ans_is_vector = ans.ndim == 1 or (ans.ndim == 2 and ans.shape[1] == 1)
+            
+            if b_is_vector and ans_is_vector:
+                # Reshape for proper broadcasting
+                x_col = x.reshape(-1, 1) if x.ndim == 1 else x
+                ans_row = ans.reshape(1, -1) if ans.ndim == 1 else ans.T
+                
+                # Compute outer product and place in banded format
+                n = ans.shape[0]
+                for i in range(n):
+                    for j in range(max(0, i-l), min(n, i+u+1)):
+                        band_idx = u + i - j
+                        if 0 <= band_idx < a.shape[0]:
+                            grad_a[band_idx, j] -= x_col[i, 0] * ans_row[0, j]
+            else:
+                # Handle matrix b case
+                x_2d = x if x.ndim == 2 else x[:, None]
+                ans_2d = ans if ans.ndim == 2 else ans[:, None]
+                
+                # Compute the gradient for each column
+                n = ans_2d.shape[0]
+                for k in range(ans_2d.shape[1]):
+                    for i in range(n):
+                        for j in range(max(0, i-l), min(n, i+u+1)):
+                            band_idx = u + i - j
+                            if 0 <= band_idx < a.shape[0]:
+                                grad_a[band_idx, j] -= x_2d[i, k] * ans_2d[j, k]
+            
+            return grad_a
+        
+        return vjp
+    
     elif argnum == 2:
-        return lambda g: solve_banded(T_l_and_u, T_a, g)
-
+        # Gradient with respect to the right-hand side b
+        def vjp(g):
+            # For the right-hand side, we just need to solve the system with g
+            return solve_banded(l_and_u, a, g)
+        
+        return vjp
+    
+    else:
+        raise ValueError(f"Invalid argnum: {argnum}. Expected 1 or 2.")
 
 defvjp(solve_banded, partial(grad_solve_banded, 1), partial(grad_solve_banded, 2), argnums=[1, 2])
 
