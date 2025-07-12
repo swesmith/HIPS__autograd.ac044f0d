@@ -306,9 +306,6 @@ def grad_gradient(ans, x, *vargs, **kwargs):
     nd = x.ndim
 
     def vjp(g):
-        if anp.ndim(g) == nd:
-            # add axis if gradient was along one axis only
-            g = g[anp.newaxis]
 
         # accumulate gradient
         out = anp.zeros(x_shape, dtype=x_dtype)
@@ -329,9 +326,11 @@ def grad_gradient(ans, x, *vargs, **kwargs):
             )
 
             out = out + anp.swapaxes(out_axis, 0, a)
+        if anp.ndim(g) == nd:
+            # add axis if gradient was along one axis only
+            g = g[anp.newaxis]
 
         return out
-
     return vjp
 
 
