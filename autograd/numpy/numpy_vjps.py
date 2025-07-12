@@ -273,12 +273,18 @@ def grad_diff(ans, a, n=1, axis=-1):
     sl2[axis] = slice(-1, None)
 
     def undiff(g):
-        if g.shape[axis] > 0:
-            return anp.concatenate((-g[tuple(sl1)], -anp.diff(g, axis=axis), g[tuple(sl2)]), axis=axis)
-        shape = list(ans_shape)
-        shape[axis] = 1
-        return anp.zeros(shape)
-
+        """Adjoint of the diff operator along the given axis."""
+        nd = anp.ndim(g)
+        if nd == 0:
+            return 0
+    
+        # Padding for the specified axis
+        padding_shape = [(0, 0)] * nd
+        padding_shape[axis] = (1, 0)
+        padded_g = anp.pad(g, padding_shape)
+    
+        # Reverse cumulative sum along the axis
+        return anp.cumsum(padded_g, axis=axis)
     def helper(g, n):
         if n == 0:
             return g
