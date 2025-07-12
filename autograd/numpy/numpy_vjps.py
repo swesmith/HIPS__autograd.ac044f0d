@@ -661,31 +661,45 @@ defvjp(
 
 @primitive
 def tensordot_adjoint_0(B, G, axes, A_ndim, B_ndim):
-    # The adjoint of the operator
-    # A |--> np.tensordot(A, B, axes)
-    if B_ndim == 0:
-        return G * B
-
+    """The adjoint of the operator A |--> np.tensordot(A, B, axes)"""
+    # Handle the case where A is a scalar
+    if A_ndim == 0:
+        return anp.sum(G * B)
+    
+    # Get the axes for G
     G_axes = onp.arange(onp.ndim(G))
+    
+    # Handle the case where axes is an integer
     if type(axes) is int:
-        axes = max(axes, 0)
+        axes = max(axes, 0)  # Handle negative axes
         B_axes = onp.arange(B_ndim)
-        return onp.tensordot(G, B, [G_axes[A_ndim - axes :], B_axes[axes:]])
+        # For integer axes, we contract the last 'axes' dimensions of A with the first 'axes' dimensions of B
+        return onp.tensordot(G, B, [G_axes[A_ndim - axes:], B_axes[:axes]])
     else:
+        # Handle the case where axes is a tuple/list
         axes0 = [axes[0]] if type(axes[0]) is int else axes[0]
         axes1 = [axes[1]] if type(axes[1]) is int else axes[1]
         axes = [axes0, axes1]
+        
+        # Convert to numpy arrays for easier manipulation
         A_axes = onp.arange(A_ndim)
         B_axes = onp.arange(B_ndim)
+        
+        # Get the axes being summed over
         summed_axes = [
             onp.asarray(axes[0], dtype="int64") % A_ndim,
             onp.asarray(axes[1], dtype="int64") % B_ndim,
         ]
+        
+        # Get the axes not being summed over
         other_axes = [onp.delete(A_axes, summed_axes[0]), onp.delete(B_axes, summed_axes[1])]
-        out = onp.tensordot(G, B, [G_axes[len(other_axes[0]) :], other_axes[1]])
-        perm = onp.argsort(onp.concatenate((other_axes[0], summed_axes[0][onp.argsort(summed_axes[1])])))
+        
+        # Compute the tensordot between G and B
+        out = onp.tensordot(G, B, [G_axes[len(other_axes[0]):], summed_axes[1]])
+        
+        # Permute the axes to match the original A tensor
+        perm = onp.argsort(onp.concatenate((other_axes[0], summed_axes[0])))
         return onp.transpose(out, perm)
-
 
 @primitive
 def tensordot_adjoint_1(A, G, axes, A_ndim, B_ndim):
