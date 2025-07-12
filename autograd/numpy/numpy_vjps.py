@@ -488,22 +488,19 @@ defvjp(anp.var, grad_np_var)
 
 def grad_np_std(ans, x, axis=None, ddof=0, keepdims=False):
     shape, _, dtype, iscomplex = anp.metadata(x)
-
+    
     def vjp(g):
         if iscomplex:
             g = g + 0j
-        g_repeated, num_reps = repeat_to_match_shape(
-            g, shape, dtype, axis, keepdims
-        )  # Avoid division by zero.
-        if num_reps <= 1:
-            return g_repeated * 0.0
-        else:
-            g_repeated, num_reps = repeat_to_match_shape(g / ans, shape, dtype, axis, keepdims)
-            x_minus_mean = anp.conj(x - anp.mean(x, axis=axis, keepdims=True))
-            return g_repeated * x_minus_mean / (num_reps - ddof)
-
+        g_repeated, num_reps = repeat_to_match_shape(g, shape, dtype, axis, keepdims)
+        x_minus_mean = anp.conj(x - anp.mean(x, axis=axis, keepdims=True))
+        # Standard deviation is sqrt(variance), so we use the chain rule:
+        # d/dx sqrt(var(x)) = (1/2) * (var(x))^(-1/2) * d/dx var(x)
+        # The gradient of variance is: 2 * (x - mean) / (num_reps - ddof)
+        # So the gradient of std is: (x - mean) / ((num_reps - ddof) * std)
+        return g_repeated * x_minus_mean / ((num_reps - ddof) * anp.std(x, axis=axis, keepdims=True))
+    
     return vjp
-
 
 defvjp(anp.std, grad_np_std)
 
