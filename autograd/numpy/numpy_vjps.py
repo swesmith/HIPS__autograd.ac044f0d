@@ -767,13 +767,10 @@ def wrapped_reshape(x, *args, **kwargs):
 setattr(ArrayBox, "reshape", wrapped_reshape)
 
 
-def grad_sort(ans, x, axis=-1, kind="quicksort", order=None):
-    # TODO: Cast input with np.asanyarray()
-    if len(x.shape) > 1:
-        raise NotImplementedError("Gradient of sort not implemented for multi-dimensional arrays.")
-    sort_perm = anp.argsort(x, axis, kind, order)
-    return lambda g: unpermuter(g, sort_perm)
-
+def grad_sort(ans, x, axis=-1, kind='quicksort', order=None):
+    """Gradient of np.sort."""
+    idx = anp.argsort(x, axis, kind, order)
+    return lambda g: anp.take_along_axis(g, idx, axis)
 
 defvjp(anp.sort, grad_sort)
 if onp.lib.NumpyVersion(onp.__version__) < "2.0.0":
