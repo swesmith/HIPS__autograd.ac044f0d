@@ -106,7 +106,7 @@ def norm_vjp(ans, x, ord=None, axis=None):
             # Roll matrix axes to the back
             roll = lambda a: anp.rollaxis(anp.rollaxis(a, col_axis, a.ndim), row_axis, a.ndim - 1)
             # Roll matrix axes to their original position
-            unroll = lambda a: anp.rollaxis(anp.rollaxis(a, a.ndim - 2, row_axis), a.ndim - 1, col_axis)
+            unroll = lambda a: anp.rollaxis(anp.rollaxis(a, a.ndim - 1, row_axis), a.ndim - 1, col_axis)
 
     check_implemented()
 
@@ -126,7 +126,6 @@ def norm_vjp(ans, x, ord=None, axis=None):
             return expand(g / ans ** (ord - 1)) * x * anp.abs(x) ** (ord - 2)
 
     return vjp
-
 
 defvjp(norm, norm_vjp)
 
