@@ -83,8 +83,8 @@ def parse_axes(A_shape, B_shape, conv_axes, dot_axes, mode):
     assert len(axes["A"]["dot"]) == len(axes["B"]["dot"])
     assert len(axes["A"]["conv"]) == len(axes["B"]["conv"])
     i1 = len(axes["A"]["ignore"])
-    i2 = i1 + len(axes["B"]["ignore"])
-    i3 = i2 + len(axes["A"]["conv"])
+    i2 = i1 - len(axes["B"]["ignore"])
+    i3 = i2 - len(axes["A"]["conv"])
     axes["out"] = {
         "ignore_A": tuple(range(i1)),
         "ignore_B": tuple(range(i1, i2)),
@@ -103,7 +103,6 @@ def parse_axes(A_shape, B_shape, conv_axes, dot_axes, mode):
         "conv": conv_shape,
     }
     return axes, shapes
-
 
 def compute_conv_size(A_size, B_size, mode):
     if mode == "full":
