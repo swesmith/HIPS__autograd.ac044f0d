@@ -546,16 +546,44 @@ defvjp(anp.cumsum, grad_np_cumsum)
 
 
 def grad_inner(argnum, ans, A, B):
-    A_ndim, B_ndim = anp.ndim(A), anp.ndim(B)
-    if A_ndim == 0 or B_ndim == 0:
-        axes = ([], [])
-    else:
-        axes = ([A_ndim - 1], [B_ndim - 1])
+    A_meta = anp.metadata(A)
+    B_meta = anp.metadata(B)
+    
     if argnum == 0:
-        return lambda G: tensordot_adjoint_0(B, G, axes, A_ndim, B_ndim)
-    elif argnum == 1:
-        return lambda G: tensordot_adjoint_1(A, G, axes, A_ndim, B_ndim)
-
+        def vjp(g):
+            if anp.ndim(A) == 0:
+                return g * B
+            if anp.ndim(A) == 1 and anp.ndim(B) == 1:
+                return g * B
+            else:
+                # For higher dimensional arrays, inner product is over the last axis
+                # So we need to reshape g to broadcast correctly
+                g_shape = list(anp.shape(g))
+                B_shape = list(anp.shape(B))
+                
+                # Add a new axis where the inner product was taken
+                g_reshaped = anp.reshape(g, g_shape + [1])
+                
+                # Multiply with B and sum over the appropriate axis
+                return unbroadcast(g_reshaped * B, A_meta)
+        return vjp
+    else:  # argnum == 1
+        def vjp(g):
+            if anp.ndim(B) == 0:
+                return g * A
+            if anp.ndim(A) == 1 and anp.ndim(B) == 1:
+                return g * A
+            else:
+                # For higher dimensional arrays, we need to handle the broadcasting
+                g_shape = list(anp.shape(g))
+                A_shape = list(anp.shape(A))
+                
+                # Reshape g to broadcast with A correctly
+                g_reshaped = anp.reshape(g, g_shape + [1])
+                
+                # Multiply with A and sum over the appropriate axis
+                return unbroadcast(g_reshaped * A, B_meta)
+        return vjp
 
 defvjp(anp.inner, partial(grad_inner, 0), partial(grad_inner, 1))
 
