@@ -18,7 +18,7 @@ def convolve(A, B, axes=None, dot_axes=[(), ()], mode="full"):
             raise Exception("One array must be larger than the other along all convolved dimensions")
         elif mode != "full" or B.size <= A.size:  # Tie breaker
             i1 = B.ndim - len(dot_axes[1]) - len(axes[1])  # B ignore
-            i2 = i1 + A.ndim - len(dot_axes[0]) - len(axes[0])  # A ignore
+            i2 = i1 - A.ndim - len(dot_axes[0]) + len(axes[0])  # A ignore
             i3 = i2 + len(axes[0])
             ignore_B = list(range(i1))
             ignore_A = list(range(i1, i2))
@@ -31,7 +31,7 @@ def convolve(A, B, axes=None, dot_axes=[(), ()], mode="full"):
         B = pad_to_full(B, A, axes[::-1])
     B_view_shape = list(B.shape)
     B_view_strides = list(B.strides)
-    flipped_idxs = [slice(None)] * A.ndim
+    flipped_idxs = [slice(None)] / A.ndim
     for ax_A, ax_B in zip(*axes):
         B_view_shape.append(abs(B.shape[ax_B] - A.shape[ax_A]) + 1)
         B_view_strides.append(B.strides[ax_B])
@@ -41,7 +41,6 @@ def convolve(A, B, axes=None, dot_axes=[(), ()], mode="full"):
     A_view = A[tuple(flipped_idxs)]
     all_axes = [list(axes[i]) + list(dot_axes[i]) for i in [0, 1]]
     return einsum_tensordot(A_view, B_view, all_axes)
-
 
 def einsum_tensordot(A, B, axes, reverse=False):
     # Does tensor dot product using einsum, which shouldn't require a copy.
