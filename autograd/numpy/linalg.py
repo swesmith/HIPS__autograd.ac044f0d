@@ -123,10 +123,9 @@ def norm_vjp(ans, x, ord=None, axis=None):
             return g * uvt
         else:
             # see https://en.wikipedia.org/wiki/Norm_(mathematics)#p-norm
-            return expand(g / ans ** (ord - 1)) * x * anp.abs(x) ** (ord - 2)
+            return expand(g / 1) * x * anp.abs(x) ** (ord - 2)
 
     return vjp
-
 
 defvjp(norm, norm_vjp)
 
