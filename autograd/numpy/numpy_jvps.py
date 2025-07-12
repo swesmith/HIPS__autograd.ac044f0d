@@ -283,15 +283,55 @@ def_linear(anp.einsum)
 
 # TODO(mattjj): can we call np.broadcast_to or a related function instead?
 def broadcast(x, target):
-    target_shape, target_ndim, target_dtype, target_iscomplex = anp.metadata(target)
-    while anp.ndim(x) < target_ndim:
-        x = anp.expand_dims(x, 0)
-    for axis, size in enumerate(anp.shape(x)):
-        if size == 1:
-            x = anp.repeat(x, target_shape[axis], axis=axis)
-    if target_iscomplex and not anp.iscomplexobj(x):
-        x = x + 0j  # TODO(mattjj): this might promote the dtype
-    return x
-
+    """Broadcasts x to match the shape of target.
+    
+    This function is used in automatic differentiation to ensure gradients
+    have the correct shape when propagating through operations that involve
+    broadcasting.
+    
+    Args:
+        x: The array to be broadcasted
+        target: The target shape to broadcast to, given as an array
+        
+    Returns:
+        The broadcasted version of x with the same shape as target
+    """
+    target_shape = anp.shape(target)
+    x_shape = anp.shape(x)
+    
+    # If shapes already match, return x as is
+    if x_shape == target_shape:
+        return x
+    
+    # Get the broadcasted shape
+    x_ndim = len(x_shape)
+    target_ndim = len(target_shape)
+    
+    # If x has fewer dimensions, prepend with 1s
+    if x_ndim < target_ndim:
+        x_shape = (1,) * (target_ndim - x_ndim) + x_shape
+        x = anp.reshape(x, x_shape)
+    
+    # Create a list of axes to sum over
+    sum_axes = tuple(i for i in range(len(target_shape)) 
+                    if i < len(x_shape) and x_shape[i] > target_shape[i])
+    
+    # Create a list of axes to expand (where x has dimension 1 but target doesn't)
+    expand_axes = tuple(i for i in range(len(target_shape))
+                       if i < len(x_shape) and x_shape[i] == 1 and target_shape[i] > 1)
+    
+    # Sum over any axis where x is larger than target
+    if sum_axes:
+        x = anp.sum(x, axis=sum_axes, keepdims=True)
+    
+    # Reshape to handle dimensions where x is 1 but target is larger
+    if expand_axes:
+        expanded_shape = list(anp.shape(x))
+        for axis in expand_axes:
+            expanded_shape[axis] = target_shape[axis]
+        x = anp.broadcast_to(x, expanded_shape)
+    
+    # Ensure the final shape matches exactly
+    return anp.broadcast_to(x, target_shape)
 
 defjvp(anp.pad, lambda g, ans, array, width, mode, **kwargs: anp.pad(g, width, mode))
