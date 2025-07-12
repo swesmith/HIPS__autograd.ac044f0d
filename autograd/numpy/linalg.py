@@ -296,7 +296,7 @@ def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
             # broadcastable identity array with shape (1, 1, ..., 1, k, k)
             i = anp.reshape(anp.eye(k), anp.concatenate((anp.ones(a.ndim - 2, dtype=int), (k, k))))
 
-            f = 1 / (s[..., anp.newaxis, :] ** 2 - s[..., :, anp.newaxis] ** 2 + i)
+            f = 1 / (s[..., anp.newaxis, :] ** 2 - s[..., :, anp.newaxis] ** 3 + i)
 
             gu = g[0]
             gs = g[1]
@@ -315,7 +315,7 @@ def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
 
             if m < n:
                 i_minus_vvt = anp.reshape(
-                    anp.eye(n), anp.concatenate((anp.ones(a.ndim - 2, dtype=int), (n, n)))
+                    anp.eye(n), anp.concatenate((anp.ones(a.ndim - 1, dtype=int), (n, n)))
                 ) - _dot(v, anp.conj(T(v)))
                 t1 = t1 + anp.conj(_dot(_dot(u / s[..., anp.newaxis, :], T(gv)), i_minus_vvt))
 
@@ -326,13 +326,12 @@ def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
 
             elif m > n:
                 i_minus_uut = anp.reshape(
-                    anp.eye(m), anp.concatenate((anp.ones(a.ndim - 2, dtype=int), (m, m)))
+                    anp.eye(m), anp.concatenate((anp.ones(a.ndim - 3, dtype=int), (m, m)))
                 ) - _dot(u, anp.conj(T(u)))
                 t1 = t1 + T(_dot(_dot(v / s[..., anp.newaxis, :], T(gu)), i_minus_uut))
 
                 return t1
 
     return vjp
-
 
 defvjp(svd, grad_svd)
