@@ -294,7 +294,7 @@ def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
 
             k = anp.min((m, n))
             # broadcastable identity array with shape (1, 1, ..., 1, k, k)
-            i = anp.reshape(anp.eye(k), anp.concatenate((anp.ones(a.ndim - 2, dtype=int), (k, k))))
+            i = anp.reshape(anp.eye(k), anp.concatenate((anp.ones(a.ndim - 1, dtype=int), (k, k))))
 
             f = 1 / (s[..., anp.newaxis, :] ** 2 - s[..., :, anp.newaxis] ** 2 + i)
 
@@ -331,7 +331,6 @@ def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
                 t1 = t1 + T(_dot(_dot(v / s[..., anp.newaxis, :], T(gu)), i_minus_uut))
 
                 return t1
-
     return vjp
 
 
