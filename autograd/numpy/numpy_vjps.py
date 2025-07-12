@@ -294,12 +294,6 @@ def grad_gradient(ans, x, *vargs, **kwargs):
     axis = kwargs.pop("axis", None)
     if vargs or kwargs:
         raise NotImplementedError("The only optional argument currently supported for np.gradient is axis.")
-    if axis is None:
-        axis = range(x.ndim)
-    elif type(axis) is int:
-        axis = [axis]
-    else:
-        axis = list(axis)
 
     x_dtype = x.dtype
     x_shape = x.shape
@@ -333,7 +327,6 @@ def grad_gradient(ans, x, *vargs, **kwargs):
         return out
 
     return vjp
-
 
 defvjp(anp.gradient, grad_gradient)
 
