@@ -696,10 +696,6 @@ def tensordot_adjoint_1(A, G, axes, A_ndim, B_ndim):
 
     G_axes = onp.arange(onp.ndim(G))
     if type(axes) is int:
-        axes = max(axes, 0)
-        A_axes = onp.arange(A_ndim)
-        return onp.tensordot(A, G, [A_axes[: A_ndim - axes], G_axes[: A_ndim - axes]])
-    else:
         axes0 = [axes[0]] if type(axes[0]) is int else axes[0]
         axes1 = [axes[1]] if type(axes[1]) is int else axes[1]
         axes = [axes0, axes1]
@@ -713,7 +709,10 @@ def tensordot_adjoint_1(A, G, axes, A_ndim, B_ndim):
         out = onp.tensordot(A, G, [other_axes[0], G_axes[: len(other_axes[0])]])
         perm = onp.argsort(onp.concatenate((summed_axes[1][onp.argsort(summed_axes[0])], other_axes[1])))
         return onp.transpose(out, perm)
-
+    else:
+        axes = max(axes, 0)
+        A_axes = onp.arange(A_ndim)
+        return onp.tensordot(A, G, [A_axes[: A_ndim - axes], G_axes[: A_ndim - axes]])
 
 def tensordot_vjp_0(ans, A, B, axes=2):
     A_ndim, B_ndim = anp.ndim(A), anp.ndim(B)
