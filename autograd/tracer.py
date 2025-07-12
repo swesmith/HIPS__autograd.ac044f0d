@@ -40,19 +40,19 @@ def primitive(f_raw):
 
     @wraps(f_raw)
     def f_wrapped(*args, **kwargs):
-        boxed_args, trace, node_constructor = find_top_boxed_args(args)
+        """TODO: Implement this function"""
+        boxed_args, trace_id, node_type = find_top_boxed_args(args)
         if boxed_args:
-            argvals = subvals(args, [(argnum, box._value) for argnum, box in boxed_args])
-            if f_wrapped in notrace_primitives[node_constructor]:
-                return f_wrapped(*argvals, **kwargs)
-            parents = tuple(box._node for _, box in boxed_args)
-            argnums = tuple(argnum for argnum, _ in boxed_args)
-            ans = f_wrapped(*argvals, **kwargs)
-            node = node_constructor(ans, f_wrapped, argvals, kwargs, argnums, parents)
-            return new_box(ans, trace, node)
+            if f_wrapped in notrace_primitives.get(node_type, []):
+                return f_raw(*map(getval, args), **kwargs)
+            else:
+                argvals = list(map(getval, args))
+                parents = tuple(box._node for _, box in boxed_args)
+                parent_argnums = tuple(argnum for argnum, _ in boxed_args)
+                node = node_type(f_wrapped, argvals, kwargs, parent_argnums, parents)
+                return new_box(f_raw(*argvals, **kwargs), trace_id, node)
         else:
             return f_raw(*args, **kwargs)
-
     f_wrapped.fun = f_raw
     f_wrapped._is_autograd_primitive = True
     return f_wrapped
