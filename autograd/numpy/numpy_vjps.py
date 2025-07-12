@@ -798,10 +798,9 @@ def unpermuter(g, permutation):
 
 
 def grad_reshape_list(ans, *arys):
-    if len(arys) > 1:
-        raise NotImplementedError("Can't handle multiple arguments yet.")
-    return lambda g: anp.reshape(g, anp.shape(arys[0]))
-
+    """Gradient for reshape functions like atleast_1d, atleast_2d, atleast_3d."""
+    return lambda g: [anp.reshape(g_piece, a.shape) if isinstance(a, anp.ndarray) else g_piece
+                     for a, g_piece in zip(arys, g)]
 
 defvjp(anp.atleast_1d, grad_reshape_list)
 defvjp(anp.atleast_2d, grad_reshape_list)
