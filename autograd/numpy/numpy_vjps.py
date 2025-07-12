@@ -951,17 +951,34 @@ defvjp(untake, lambda ans, x, idx, _: lambda g: g[idx])
 
 
 def _unpad(array, width):
-    if anp.isscalar(width):
-        width = [[width, width]]
-    elif anp.shape(width) == (1,):
-        width = [anp.concatenate((width, width))]
-    elif anp.shape(width) == (2,):
-        width = [width]
-    if anp.shape(width)[0] == 1:
-        width = anp.repeat(width, anp.ndim(array), 0)
-    idxs = tuple(slice(l, -u or None) for l, u in width)
-    return array[idxs]
-
+    """Remove padding from an array.
+    
+    Args:
+        array: The padded array.
+        width: Padding width. Can be int, sequence of ints, or sequence of tuples.
+    
+    Returns:
+        The unpadded array.
+    """
+    # Convert width to a standardized form [(before_1, after_1), (before_2, after_2), ...]
+    if isinstance(width, int):
+        width = [(width, width)] * array.ndim
+    elif isinstance(width, tuple) and len(width) == 2 and not hasattr(width[0], '__iter__'):
+        width = [width] * array.ndim
+    elif isinstance(width, (list, tuple)) and not hasattr(width[0], '__iter__'):
+        width = [(w, w) for w in width]
+    
+    # If width is longer than array.ndim, truncate it
+    if len(width) > array.ndim:
+        width = width[:array.ndim]
+    # If width is shorter than array.ndim, pad it with (0, 0)
+    elif len(width) < array.ndim:
+        width = list(width) + [(0, 0)] * (array.ndim - len(width))
+    
+    # Create slices to extract the unpadded array
+    slices = tuple(slice(before, dim - after) for (before, after), dim in zip(width, array.shape))
+    
+    return array[slices]
 
 def pad_vjp(ans, array, pad_width, mode, **kwargs):
     assert mode == "constant", "Only constant mode padding is supported."
