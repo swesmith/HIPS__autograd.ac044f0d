@@ -21,18 +21,23 @@ def wrap_intdtype(cls):
 
 
 def wrap_namespace(old, new):
-    unchanged_types = {float, int, type(None), type}
-    int_types = {_np.int8, _np.int16, _np.int32, _np.int64, _np.integer}
+    """TODO: Implement this function"""
     for name, obj in old.items():
-        if obj in notrace_functions:
-            new[name] = notrace_primitive(obj)
-        elif callable(obj) and type(obj) is not type:
-            new[name] = primitive(obj)
-        elif type(obj) is type and obj in int_types:
+        if name.startswith('_'):
+            continue  # Skip private attributes
+        
+        if isinstance(obj, type) and issubclass(obj, _np.integer):
+            # Wrap integer dtype classes
             new[name] = wrap_intdtype(obj)
-        elif type(obj) in unchanged_types:
+        elif callable(obj) and name not in ['ndim', 'shape', 'iscomplexobj', 'result_type']:
+            # Apply primitive decorator to callables, except those in notrace_functions
+            if obj in notrace_functions:
+                new[name] = notrace_primitive(obj)
+            else:
+                new[name] = primitive(obj)
+        else:
+            # Copy other objects directly
             new[name] = obj
-
 
 wrap_namespace(_np.__dict__, globals())
 
