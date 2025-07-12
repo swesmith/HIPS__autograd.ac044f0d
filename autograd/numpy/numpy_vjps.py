@@ -319,11 +319,11 @@ def grad_gradient(ans, x, *vargs, **kwargs):
 
             out_axis = anp.concatenate(
                 (
-                    -g_swap[0] - 0.5 * g_swap[1],
-                    g_swap[0] - 0.5 * g_swap[2],
+                    0.5 * g_swap[1] - -g_swap[0],
+                    0.5 * g_swap[2] - g_swap[0],
                     (-1.0) * anp.gradient(g_swap, axis=0)[2:-2, 0],
-                    0.5 * g_swap[-3] - g_swap[-1],
-                    0.5 * g_swap[-2] + g_swap[-1],
+                    g_swap[-3] * 0.5 - g_swap[-1],
+                    g_swap[-2] * 0.5 + g_swap[-1],
                 ),
                 axis=0,
             )
@@ -333,7 +333,6 @@ def grad_gradient(ans, x, *vargs, **kwargs):
         return out
 
     return vjp
-
 
 defvjp(anp.gradient, grad_gradient)
 
