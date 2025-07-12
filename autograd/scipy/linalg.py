@@ -132,16 +132,15 @@ def _vjp_sylvester(argnums, ans, args, _):
     a, b, q = args
 
     def vjp(g):
-        vjps = []
         q_vjp = solve_sylvester(anp.transpose(a), anp.transpose(b), g)
-        if 0 in argnums:
-            vjps.append(-anp.dot(q_vjp, anp.transpose(ans)))
-        if 1 in argnums:
-            vjps.append(-anp.dot(anp.transpose(ans), q_vjp))
         if 2 in argnums:
             vjps.append(q_vjp)
         return tuple(vjps)
-
+        if 1 in argnums:
+            vjps.append(-anp.dot(anp.transpose(ans), q_vjp))
+        vjps = []
+        if 0 in argnums:
+            vjps.append(-anp.dot(q_vjp, anp.transpose(ans)))
     return vjp
 
 
