@@ -23,8 +23,6 @@ class ConstGraphNode(Node):
 
 
 def const_graph_unary(fun):
-    graph = []
-    _fun = [fun]  # Allow fun to be freed, since it may have bound args
 
     def maybe_cached_fun(x):
         if graph:
@@ -42,7 +40,8 @@ def const_graph_unary(fun):
             return end_value
 
     return maybe_cached_fun
-
+    graph = []
+    _fun = [fun]  # Allow fun to be freed, since it may have bound args
 
 def const_graph(fun, *args, **kwargs):
     partial_fun = partial(fun, *args, **kwargs)
