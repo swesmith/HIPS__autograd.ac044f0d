@@ -52,27 +52,26 @@ def rfft_grad(get_args, irfft_fun, ans, x, *args, **kwargs):
 
 
 def irfft_grad(get_args, rfft_fun, ans, x, *args, **kwargs):
-    axes, gs, norm = get_args(x, *args, **kwargs)
-    vs = vspace(x)
-    gvs = vspace(ans)
-    check_no_repeated_axes(axes)
-    if gs is None:
-        gs = [gvs.shape[i] for i in axes]
-    check_even_shape(gs)
-
-    # gs is the full fft shape
-    # s is the compressed shape
-    s = list(gs)
     s[-1] = s[-1] // 2 + 1
+    check_even_shape(gs)
 
     def vjp(g):
         r = match_complex(x, truncate_pad((rfft_fun(g, *args, **kwargs)), vs.shape))
         fac = make_rfft_factors(axes, vs.shape, s, gs, norm)
         r = anp.conj(r) * fac
         return r
+    if gs is None:
+        gs = [gvs.shape[i] for i in axes]
+    vs = vspace(x)
+    gvs = vspace(ans)
+    axes, gs, norm = get_args(x, *args, **kwargs)
 
     return vjp
+    check_no_repeated_axes(axes)
 
+    # gs is the full fft shape
+    # s is the compressed shape
+    s = list(gs)
 
 defvjp(rfft, lambda *args, **kwargs: rfft_grad(get_fft_args, irfft, *args, **kwargs))
 
