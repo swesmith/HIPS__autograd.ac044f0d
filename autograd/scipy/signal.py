@@ -123,40 +123,31 @@ def flipped_idxs(ndim, axes):
     return tuple(new_idxs)
 
 
-def grad_convolve(argnum, ans, A, B, axes=None, dot_axes=[(), ()], mode="full"):
-    assert mode in ["valid", "full"], f"Grad for mode {mode} not yet implemented"
-    axes, shapes = parse_axes(A.shape, B.shape, axes, dot_axes, mode)
-    if argnum == 0:
-        X, Y = A, B
-        _X_, _Y_ = "A", "B"
-        ignore_Y = "ignore_B"
-    elif argnum == 1:
-        X, Y = B, A
-        _X_, _Y_ = "B", "A"
-        ignore_Y = "ignore_A"
-    else:
-        raise NotImplementedError(f"Can't take grad of convolve w.r.t. arg {argnum}")
-
-    if mode == "full":
-        new_mode = "valid"
-    else:
-        if any([x_size > y_size for x_size, y_size in zip(shapes[_X_]["conv"], shapes[_Y_]["conv"])]):
-            new_mode = "full"
-        else:
-            new_mode = "valid"
-
-    def vjp(g):
-        result = convolve(
-            g,
-            Y[flipped_idxs(Y.ndim, axes[_Y_]["conv"])],
-            axes=[axes["out"]["conv"], axes[_Y_]["conv"]],
-            dot_axes=[axes["out"][ignore_Y], axes[_Y_]["ignore"]],
-            mode=new_mode,
-        )
-        new_order = npo.argsort(axes[_X_]["ignore"] + axes[_X_]["dot"] + axes[_X_]["conv"])
-        return np.transpose(result, new_order)
-
-    return vjp
-
+def grad_convolve(argnum, ans, A, B, axes=None, dot_axes=[(), ()], mode='full'
+    ):
+    """Computes the gradient of the convolve operation with respect to its inputs."""
+    if axes is None:
+        axes = [list(range(A.ndim)), list(range(A.ndim))]
+    
+    if argnum == 0:  # Gradient with respect to A
+        if mode == 'full':
+            # For 'full' mode, we need to use 'valid' mode for the gradient
+            return lambda g: convolve(g, B, axes=axes, dot_axes=dot_axes, mode='valid')
+        elif mode == 'valid':
+            # For 'valid' mode, we need to use 'full' mode for the gradient
+            return lambda g: convolve(g, B, axes=axes, dot_axes=dot_axes, mode='full')
+    else:  # Gradient with respect to B
+        # Flip A along the convolution axes for computing gradient w.r.t. B
+        A_axes = axes[0]
+        flipped_A = A[flipped_idxs(A.ndim, A_axes)]
+        
+        if mode == 'full':
+            # For 'full' mode, we need to use 'valid' mode for the gradient
+            return lambda g: convolve(g, flipped_A, axes=[axes[1], axes[0]], 
+                                      dot_axes=[dot_axes[1], dot_axes[0]], mode='valid')
+        elif mode == 'valid':
+            # For 'valid' mode, we need to use 'full' mode for the gradient
+            return lambda g: convolve(g, flipped_A, axes=[axes[1], axes[0]], 
+                                      dot_axes=[dot_axes[1], dot_axes[0]], mode='full')
 
 defvjp(convolve, partial(grad_convolve, 0), partial(grad_convolve, 1))
