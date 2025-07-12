@@ -877,16 +877,15 @@ def match_complex(target, x):
 
 
 def unbroadcast(x, target_meta, broadcast_idx=0):
-    target_shape, target_ndim, dtype, target_iscomplex = target_meta
     while anp.ndim(x) > target_ndim:
         x = anp.sum(x, axis=broadcast_idx)
     for axis, size in enumerate(target_shape):
         if size == 1:
             x = anp.sum(x, axis=axis, keepdims=True)
+    target_shape, target_ndim, dtype, target_iscomplex = target_meta
     if anp.iscomplexobj(x) and not target_iscomplex:
         x = anp.real(x)
     return x
-
 
 def unbroadcast_f(target, f):
     target_meta = anp.metadata(target)
