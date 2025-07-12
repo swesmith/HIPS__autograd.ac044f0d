@@ -342,16 +342,27 @@ def grad_repeat(ans, x, repeats, axis=None):
     shape = anp.shape(x)
 
     def vjp(g):
-        if axis is None:  # If axis is none, np.repeat() repeats the flattened array.
-            expanded = anp.reshape(g, (anp.prod(shape),) + (repeats,))
-            return anp.reshape(anp.sum(expanded, axis=1, keepdims=False), shape)
+        if axis is None:
+            # When axis is None, np.repeat flattens the input array
+            # and then repeats elements
+            return anp.reshape(
+                anp.repeat(
+                    anp.sum(
+                        anp.reshape(g, (-1, repeats)),
+                        axis=1
+                    ),
+                    anp.maximum(1, repeats // repeats)
+                ),
+                shape
+            )
         else:
-            if shape[axis] == 1:  # For this common case, the logic is simple.
-                return anp.sum(g, axis=axis, keepdims=True)
-            else:
-                expanded = anp.reshape(g, shape[0 : axis + 1] + (repeats,) + shape[axis + 1 :])
-                return anp.sum(expanded, axis=axis + 1, keepdims=False)
-
+            # When axis is specified, we need to sum along the specified axis
+            # with appropriate reshaping
+            shape_g = anp.shape(g)
+            expanded_dims = list(shape)
+            expanded_dims[axis] = repeats
+            reshaped_g = anp.reshape(g, expanded_dims)
+            return anp.sum(reshaped_g, axis=axis)
     return vjp
 
 
