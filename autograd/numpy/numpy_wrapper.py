@@ -155,20 +155,62 @@ c_ = c_class()
 # ----- misc -----
 @primitive
 def make_diagonal(D, offset=0, axis1=0, axis2=1):
-    # Numpy doesn't offer a complement to np.diagonal: a function to create new
-    # diagonal arrays with extra dimensions. We need such a function for the
-    # gradient of np.diagonal and it's also quite handy to have. So here it is.
-    if not (offset == 0 and axis1 == -1 and axis2 == -2):
-        raise NotImplementedError("Currently make_diagonal only supports offset=0, axis1=-1, axis2=-2")
-
-    # We use a trick: calling np.diagonal returns a view on the original array,
-    # so we can modify it in-place. (only valid for numpy version >= 1.10.)
-    new_array = _np.zeros(D.shape + (D.shape[-1],))
-    new_array_diag = _np.diagonal(new_array, offset=0, axis1=-1, axis2=-2)
-    new_array_diag.flags.writeable = True
-    new_array_diag[:] = D
-    return new_array
-
+    """
+    Returns a new array with the elements of D on the diagonal.
+    
+    Parameters
+    ----------
+    D : array_like
+        Input array to be placed on the diagonal.
+    offset : int, optional
+        Offset of the diagonal from the main diagonal. Can be positive or negative.
+        Default is 0.
+    axis1, axis2 : int, optional
+        Axes to be used as the first and second axis of the 2-D sub-arrays
+        from which the diagonals should be taken. Default is 0 and 1.
+        
+    Returns
+    -------
+    ndarray
+        The array with D on the diagonal.
+    """
+    D = array(D)
+    D_shape = shape(D)
+    
+    # Determine the shape of the output array
+    ndim_out = max(len(D_shape) + 2, axis1 + 1, axis2 + 1)
+    shape_out = [1] * ndim_out
+    
+    # Set the shape for the non-diagonal dimensions from D
+    for i, dim in enumerate(D_shape):
+        shape_out[i] = dim
+    
+    # Determine the shape of the diagonal plane
+    diag_size = D_shape[-1] if D_shape else 1
+    max_diag = diag_size + abs(offset)
+    shape_out[axis1] = max_diag
+    shape_out[axis2] = max_diag
+    
+    # Create output array filled with zeros
+    result = zeros(shape_out)
+    
+    # Create the slices for indexing
+    idx = [slice(None)] * ndim_out
+    if offset >= 0:
+        idx[axis1] = slice(0, diag_size)
+        idx[axis2] = slice(offset, offset + diag_size)
+    else:
+        idx[axis1] = slice(-offset, -offset + diag_size)
+        idx[axis2] = slice(0, diag_size)
+    
+    # Place D on the diagonal
+    if D_shape:
+        result[tuple(idx)] = D
+    else:
+        # Handle scalar case
+        result[tuple(idx)] = D.item() if hasattr(D, 'item') else D
+    
+    return result
 
 @notrace_primitive
 def metadata(A):
