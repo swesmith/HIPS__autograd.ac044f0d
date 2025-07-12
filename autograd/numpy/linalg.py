@@ -283,9 +283,6 @@ def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
             return _dot(anp.conj(u) * g[..., anp.newaxis, :], T(v))
 
         elif full_matrices:
-            raise NotImplementedError("Gradient of svd not implemented for full_matrices=True")
-
-        else:
             u = usv[0]
             s = usv[1]
             v = anp.conj(T(usv[2]))
@@ -331,7 +328,8 @@ def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
                 t1 = t1 + T(_dot(_dot(v / s[..., anp.newaxis, :], T(gu)), i_minus_uut))
 
                 return t1
-
+        else:
+            raise NotImplementedError("Gradient of svd not implemented for full_matrices=True")
     return vjp
 
 
