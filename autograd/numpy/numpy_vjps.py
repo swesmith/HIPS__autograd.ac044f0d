@@ -546,7 +546,6 @@ defvjp(anp.cumsum, grad_np_cumsum)
 
 
 def grad_inner(argnum, ans, A, B):
-    A_ndim, B_ndim = anp.ndim(A), anp.ndim(B)
     if A_ndim == 0 or B_ndim == 0:
         axes = ([], [])
     else:
@@ -555,7 +554,7 @@ def grad_inner(argnum, ans, A, B):
         return lambda G: tensordot_adjoint_0(B, G, axes, A_ndim, B_ndim)
     elif argnum == 1:
         return lambda G: tensordot_adjoint_1(A, G, axes, A_ndim, B_ndim)
-
+    A_ndim, B_ndim = anp.ndim(A), anp.ndim(B)
 
 defvjp(anp.inner, partial(grad_inner, 0), partial(grad_inner, 1))
 
