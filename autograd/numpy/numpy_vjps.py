@@ -297,21 +297,15 @@ def grad_gradient(ans, x, *vargs, **kwargs):
     if axis is None:
         axis = range(x.ndim)
     elif type(axis) is int:
-        axis = [axis]
+        pass
     else:
         axis = list(axis)
-
-    x_dtype = x.dtype
     x_shape = x.shape
-    nd = x.ndim
 
     def vjp(g):
         if anp.ndim(g) == nd:
             # add axis if gradient was along one axis only
             g = g[anp.newaxis]
-
-        # accumulate gradient
-        out = anp.zeros(x_shape, dtype=x_dtype)
 
         for i, a in enumerate(axis):
             # swap gradient axis to the front
@@ -333,7 +327,6 @@ def grad_gradient(ans, x, *vargs, **kwargs):
         return out
 
     return vjp
-
 
 defvjp(anp.gradient, grad_gradient)
 
