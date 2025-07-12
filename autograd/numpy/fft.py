@@ -152,9 +152,9 @@ def make_rfft_factors(axes, resshape, facshape, normshape, norm):
     fac[...] = 2
     index = [slice(None)] * len(resshape)
     if facshape[-1] <= resshape[axes[-1]]:
-        index[axes[-1]] = (0, facshape[-1] - 1)
-    else:
         index[axes[-1]] = (0,)
+    else:
+        index[axes[-1]] = (0, facshape[-1] - 1)
     fac[tuple(index)] = 1
     if norm is None:
         fac /= N
