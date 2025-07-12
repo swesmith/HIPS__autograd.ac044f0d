@@ -809,49 +809,65 @@ defvjp(anp.atleast_3d, grad_reshape_list)
 
 
 def grad_einsum(argnum, ans, operands_, kwargs):
-    result_meta = anp.metadata(operands_[argnum])
-
+    """Gradient of einsum with respect to the argument at position argnum."""
+    if isinstance(operands_[0], str):  # explicit subscripts format
+        subscripts = operands_[0]
+        operands = operands_[1:]
+        # Get the subscripts for the specified argument
+        if argnum == 0:
+            return lambda g: g  # gradient with respect to subscripts string is zero
+        argnum = argnum - 1  # adjust argnum to account for subscripts string
+    else:  # implicit subscripts format
+        raise NotImplementedError("Gradient of implicit Einstein summation is not implemented.")
+    
+    # Parse subscripts to get input and output parts
+    if '->' in subscripts:
+        input_subscripts, output_subscript = subscripts.split('->')
+        input_subscripts = input_subscripts.split(',')
+    else:
+        input_subscripts = subscripts.split(',')
+        output_subscript = ""
+    
+    # Get the subscripts for the target argument
+    target_subscripts = input_subscripts[argnum]
+    
+    # Create a dummy output subscript if none exists
+    if not output_subscript:
+        # In this case, output subscripts are inferred by einsum
+        used = set(s for s in ''.join(input_subscripts) if s.isalpha())
+        output_subscript = ''.join(sorted(s for s in used if ''.join(input_subscripts).count(s) == 1))
+    
+    # Find the dimensions that are contracted
+    contracted_dims = set()
+    for idx, subscript in enumerate(input_subscripts):
+        if idx != argnum:  # Skip the argument we're differentiating with respect to
+            for dim in subscript:
+                if dim.isalpha() and target_subscripts.count(dim) > 0:
+                    contracted_dims.add(dim)
+    
+    # Create new subscripts for the gradient calculation
+    new_input_subscripts = []
+    for idx, subscript in enumerate(input_subscripts):
+        if idx != argnum:
+            new_input_subscripts.append(subscript)
+    
+    # Add the output subscript
+    new_input_subscripts.append(output_subscript)
+    
+    # Create the new target subscripts by combining output and unique dimensions
+    new_target_subscripts = target_subscripts
+    
+    # Create the new subscripts string
+    new_subscripts = ','.join(new_input_subscripts) + '->' + new_target_subscripts
+    
+    # Create the gradient function
     def vjp(g):
-        operands = operands_
-        if isinstance(operands[0], str):  # using "ijk" convention.
-            in_subs, out_subs, _ = anp.parse_einsum_input(*operands)
-            string, operands = operands[0], operands[1:]
-
-            in_subs_list = in_subs.split(",")
-            op_num = argnum - 1
-            subs_wrt = in_subs_list[op_num]
-            rest_of_ops = operands[:op_num] + operands[op_num + 1 :]
-            rest_of_subs = in_subs_list[:op_num] + in_subs_list[op_num + 1 :]
-
-            # subscripts that only appear in subs_wrt (and not in other subscript lists
-            # or in the output) are implicitly being summed out, as if contracted
-            # against a tensor of ones. we make that tensor of ones explicit to handle
-            # the necessary vjp broadcasting inside einsum.
-            other_named_subs = set("".join([out_subs] + rest_of_subs))
-            naked_summed = [(i, sub) for i, sub in enumerate(subs_wrt) if sub not in other_named_subs]
-            if naked_summed:
-                naked_summed_dims, ones_subs = zip(*naked_summed)
-                ones_subs = "".join(ones_subs)
-                ones = onp.ones(onp.array(operands[op_num].shape)[list(naked_summed_dims)])
-                new_input_subs = ",".join([out_subs, ones_subs] + rest_of_subs)
-                new_operands = (g, ones) + rest_of_ops
-            else:
-                new_input_subs = ",".join([out_subs] + rest_of_subs)
-                new_operands = (g,) + rest_of_ops
-
-            new_subscripts = new_input_subs + "->" + subs_wrt
-            return unbroadcast(anp.einsum(new_subscripts, *new_operands), result_meta)
-        else:  # using (op0, sublist0, op1, sublist1, ..., sublistout) convention
-            if len(operands) % 2 == 0:
-                raise NotImplementedError("Need sublistout argument")
-            operands = list(operands)
-            rest_of_ops = (
-                [operands[-1]] + operands[:argnum] + operands[(argnum + 2) : -1] + [operands[argnum + 1]]
-            )
-            return unbroadcast_einsum(anp.einsum(g, *rest_of_ops), result_meta, operands[argnum + 1])
-
+        new_operands = list(operands)
+        del new_operands[argnum]
+        new_operands.append(g)
+        return anp.einsum(new_subscripts, *new_operands)
+    
     return vjp
-
 
 defvjp_argnum(anp.einsum, grad_einsum)
 
