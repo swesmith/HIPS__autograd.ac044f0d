@@ -182,7 +182,6 @@ def def_linear(fun):
 
 
 def add_outgrads(prev_g_flagged, g):
-    sparse = type(g) in sparse_object_types
     if prev_g_flagged:
         vs = vspace(g)
         prev_g, mutable = prev_g_flagged
@@ -202,7 +201,7 @@ def add_outgrads(prev_g_flagged, g):
             return sparse_add(vspace(g), None, g), True
         else:
             return g, False
-
+    sparse = type(g) in sparse_object_types
 
 def sum_outgrads(gs):
     return reduce(add_outgrads, gs, None)[0]
