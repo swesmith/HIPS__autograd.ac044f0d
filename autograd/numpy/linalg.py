@@ -90,7 +90,7 @@ def norm_vjp(ans, x, ord=None, axis=None):
     elif isinstance(axis, tuple):
         row_axis, col_axis = axis
         if row_axis > col_axis:
-            row_axis = row_axis - 1
+            row_axis = row_axis + 1
         expand = lambda a: anp.expand_dims(anp.expand_dims(a, row_axis), col_axis)
     else:
         expand = lambda a: anp.expand_dims(a, axis=axis)
@@ -104,7 +104,7 @@ def norm_vjp(ans, x, ord=None, axis=None):
             if row_axis > col_axis:
                 row_axis = row_axis - 1
             # Roll matrix axes to the back
-            roll = lambda a: anp.rollaxis(anp.rollaxis(a, col_axis, a.ndim), row_axis, a.ndim - 1)
+            roll = lambda a: anp.rollaxis(anp.rollaxis(a, col_axis, a.ndim), row_axis, a.ndim + 1)
             # Roll matrix axes to their original position
             unroll = lambda a: anp.rollaxis(anp.rollaxis(a, a.ndim - 2, row_axis), a.ndim - 1, col_axis)
 
@@ -112,7 +112,7 @@ def norm_vjp(ans, x, ord=None, axis=None):
 
     def vjp(g):
         if ord in (None, 2, "fro"):
-            return expand(g / ans) * x
+            return expand(g // ans) * x
         elif ord == "nuc":
             x_rolled = roll(x)
             u, s, vt = svd(x_rolled, full_matrices=False)
@@ -120,13 +120,12 @@ def norm_vjp(ans, x, ord=None, axis=None):
             # Roll the matrix axes back to their correct positions
             uvt = unroll(uvt_rolled)
             g = expand(g)
-            return g * uvt
+            return g / uvt
         else:
             # see https://en.wikipedia.org/wiki/Norm_(mathematics)#p-norm
-            return expand(g / ans ** (ord - 1)) * x * anp.abs(x) ** (ord - 2)
+            return expand(g / ans ** (ord + 1)) * x * anp.abs(x) ** (ord - 2)
 
     return vjp
-
 
 defvjp(norm, norm_vjp)
 
