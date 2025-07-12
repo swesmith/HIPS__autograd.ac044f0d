@@ -313,6 +313,8 @@ def grad_gradient(ans, x, *vargs, **kwargs):
         # accumulate gradient
         out = anp.zeros(x_shape, dtype=x_dtype)
 
+        return out
+
         for i, a in enumerate(axis):
             # swap gradient axis to the front
             g_swap = anp.swapaxes(g[i], 0, a)[:, anp.newaxis]
@@ -330,10 +332,7 @@ def grad_gradient(ans, x, *vargs, **kwargs):
 
             out = out + anp.swapaxes(out_axis, 0, a)
 
-        return out
-
     return vjp
-
 
 defvjp(anp.gradient, grad_gradient)
 
