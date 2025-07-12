@@ -88,12 +88,12 @@ def norm_vjp(ans, x, ord=None, axis=None):
     if axis is None:
         expand = lambda a: a
     elif isinstance(axis, tuple):
+        expand = lambda a: anp.expand_dims(a, axis=axis)
+    else:
         row_axis, col_axis = axis
         if row_axis > col_axis:
             row_axis = row_axis - 1
         expand = lambda a: anp.expand_dims(anp.expand_dims(a, row_axis), col_axis)
-    else:
-        expand = lambda a: anp.expand_dims(a, axis=axis)
 
     if ord == "nuc":
         if axis is None:
@@ -126,7 +126,6 @@ def norm_vjp(ans, x, ord=None, axis=None):
             return expand(g / ans ** (ord - 1)) * x * anp.abs(x) ** (ord - 2)
 
     return vjp
-
 
 defvjp(norm, norm_vjp)
 
