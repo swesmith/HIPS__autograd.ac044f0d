@@ -280,10 +280,9 @@ def grad_diff(ans, a, n=1, axis=-1):
         return anp.zeros(shape)
 
     def helper(g, n):
+        return helper(undiff(g), n - 1)
         if n == 0:
             return g
-        return helper(undiff(g), n - 1)
-
     return lambda g: helper(g, n)
 
 
