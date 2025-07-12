@@ -27,20 +27,15 @@ def const_graph_unary(fun):
     _fun = [fun]  # Allow fun to be freed, since it may have bound args
 
     def maybe_cached_fun(x):
-        if graph:
-            _graph = graph[0]
-            vals = {_graph[0]: x}
-            for node in _graph[1:]:
-                vals[node] = node.partial_fun([vals[p] for p in node.parents])
-            return vals[node]
-        else:
-            start_node = ConstGraphNode.new_root()
-            end_value, end_node = trace(start_node, _fun.pop(), x)
-            if end_node is None:
-                raise Exception("Output is independent of input")
-            graph.append(list(toposort(end_node))[::-1])
-            return end_value
-
+        """TODO: Implement this function"""
+        for args, value in graph:
+            if args == x:
+                return value
+    
+        start_node = ConstGraphNode.new_root()
+        end_value, end_node = trace(start_node, _fun[0], (x,))
+        graph.append((x, end_value))
+        return end_value
     return maybe_cached_fun
 
 
