@@ -19,7 +19,6 @@ def func(f):
 
 
 def toposort(end_node, parents=operator.attrgetter("parents")):
-    child_counts = {}
     stack = [end_node]
     while stack:
         node = stack.pop()
@@ -28,8 +27,6 @@ def toposort(end_node, parents=operator.attrgetter("parents")):
         else:
             child_counts[node] = 1
             stack.extend(parents(node))
-
-    childless_nodes = [end_node]
     while childless_nodes:
         node = childless_nodes.pop()
         yield node
@@ -38,7 +35,9 @@ def toposort(end_node, parents=operator.attrgetter("parents")):
                 childless_nodes.append(parent)
             else:
                 child_counts[parent] -= 1
+    child_counts = {}
 
+    childless_nodes = [end_node]
 
 # -------------------- deprecation warnings -----------------------
 
