@@ -71,26 +71,59 @@ def grad_solve_banded(argnum, ans, l_and_u, a, b):
         return T_l_and_u, T_a
 
     def banded_dot(l_and_u, uu, vv):
-        # Compute tensor product of vectors uu and vv.
-        # Tensor product elements are resticted to the bands specified by l_and_u.
-
-        # TODO: replace the brute-force ravel() by smarter dimension handeling of uu and vv
-
-        # main diagonal
-        banded_uv = anp.ravel(uu) * anp.ravel(vv)
-
-        # stack below the sub-diagonals
-        for rr in range(1, l_and_u[0] + 1):
-            banded_uv_rr = anp.hstack([anp.ravel(uu)[rr:] * anp.ravel(vv)[:-rr], anp.zeros(rr)])
-            banded_uv = anp.vstack([banded_uv, banded_uv_rr])
-
-        # stack above the sup-diagonals
-        for rr in range(1, l_and_u[1] + 1):
-            banded_uv_rr = anp.hstack([anp.zeros(rr), anp.ravel(uu)[:-rr] * anp.ravel(vv)[rr:]])
-            banded_uv = anp.vstack([banded_uv_rr, banded_uv])
-
-        return banded_uv
-
+        """Compute the dot product of a banded matrix with a vector or matrix.
+    
+        Args:
+            l_and_u: A tuple (l, u) where l is the number of lower diagonals and
+                     u is the number of upper diagonals in the banded matrix.
+            uu: The banded matrix representation.
+            vv: The vector or matrix to dot with.
+    
+        Returns:
+            The result of the dot product.
+        """
+        l, u = l_and_u
+        n = uu.shape[1]  # Number of columns in the banded matrix
+        m = vv.shape[0]  # Number of rows in the vector/matrix
+    
+        # Initialize the result with zeros
+        result = anp.zeros((n, vv.shape[1] if vv.ndim > 1 else 1))
+    
+        # For each diagonal in the banded matrix
+        for i in range(uu.shape[0]):
+            # Calculate the diagonal index relative to the main diagonal
+            diag = u - i
+        
+            # Calculate the starting positions in the result and vv
+            start_result = max(0, -diag)
+            start_vv = max(0, diag)
+        
+            # Calculate the ending positions
+            end_result = min(n, m - diag) if diag >= 0 else min(n + diag, m)
+        
+            # Calculate the length of the segment to process
+            length = end_result - start_result
+        
+            if length <= 0:
+                continue
+        
+            # Extract the diagonal values
+            diag_vals = uu[i, start_result:end_result]
+        
+            # Extract the corresponding values from vv
+            if vv.ndim == 1:
+                vv_vals = vv[start_vv:start_vv + length]
+                # Multiply and add to the result
+                result[start_result:end_result, 0] += diag_vals * vv_vals
+            else:
+                vv_vals = vv[start_vv:start_vv + length, :]
+                # Multiply and add to the result
+                result[start_result:end_result, :] += diag_vals[:, anp.newaxis] * vv_vals
+    
+        # If vv is a vector, return a vector
+        if vv.ndim == 1:
+            return result.flatten()
+        return result
     T_l_and_u, T_a = transpose_banded(l_and_u, a)
 
     if argnum == 1:
