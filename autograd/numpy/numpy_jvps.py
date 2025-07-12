@@ -267,10 +267,11 @@ defjvp(anp.partition, fwd_grad_partition)
 
 def atleast_jvpmaker(fun):
     def jvp(g, ans, *arys):
-        if len(arys) > 1:
-            raise NotImplementedError("Can't handle multiple arguments yet.")
-        return fun(g)
-
+        """Jacobian-vector product for atleast_nd functions."""
+        if len(arys) == 1:
+            return anp.atleast_1d(g) if isinstance(g, anp.ndarray) else g
+        else:
+            return [anp.atleast_1d(x) if isinstance(x, anp.ndarray) else x for x in g]
     return jvp
 
 
