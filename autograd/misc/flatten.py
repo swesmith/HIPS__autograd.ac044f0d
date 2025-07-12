@@ -18,14 +18,17 @@ def flatten(value):
 
 
 def _flatten(value):
-    t = type(value)
-    if t in (list, tuple):
-        return _concatenate(map(_flatten, value))
-    elif t is dict:
-        return _concatenate(_flatten(value[k]) for k in sorted(value))
+    """TODO: Implement this function"""
+    if isinstance(value, np.ndarray):
+        return value.ravel()
+    elif isinstance(value, (list, tuple)):
+        return _concatenate([_flatten(v) for v in value])
+    elif isinstance(value, dict):
+        return _concatenate([_flatten(value[k]) for k in sorted(value.keys())])
+    elif np.isscalar(value):
+        return np.array([value])
     else:
-        return np.ravel(value)
-
+        raise TypeError(f"Cannot flatten type {type(value)}")
 
 def _concatenate(lst):
     lst = list(lst)
