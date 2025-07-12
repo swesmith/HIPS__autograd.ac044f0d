@@ -129,20 +129,25 @@ defjvp_argnums(solve_sylvester, _jvp_sylvester)
 
 
 def _vjp_sylvester(argnums, ans, args, _):
+    """Computes vector-Jacobian product for solve_sylvester."""
     a, b, q = args
-
+    
     def vjp(g):
+        # Solve the adjoint Sylvester equation for the VJP
+        adj_sol = solve_sylvester(anp.transpose(a), anp.transpose(b), anp.transpose(g))
+        adj_sol_t = anp.transpose(adj_sol)
+        
         vjps = []
-        q_vjp = solve_sylvester(anp.transpose(a), anp.transpose(b), g)
-        if 0 in argnums:
-            vjps.append(-anp.dot(q_vjp, anp.transpose(ans)))
-        if 1 in argnums:
-            vjps.append(-anp.dot(anp.transpose(ans), q_vjp))
-        if 2 in argnums:
-            vjps.append(q_vjp)
-        return tuple(vjps)
-
+        for argnum in argnums:
+            if argnum == 0:  # w.r.t. A
+                vjps.append(-anp.dot(adj_sol_t, anp.transpose(ans)))
+            elif argnum == 1:  # w.r.t. B
+                vjps.append(-anp.dot(anp.transpose(ans), adj_sol_t))
+            elif argnum == 2:  # w.r.t. Q
+                vjps.append(adj_sol_t)
+        
+        return vjps[0] if len(vjps) == 1 else tuple(vjps)
+    
     return vjp
-
 
 defvjp_argnums(solve_sylvester, _vjp_sylvester)
