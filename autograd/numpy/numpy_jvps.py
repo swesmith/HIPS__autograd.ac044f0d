@@ -168,16 +168,19 @@ defjvp(
 
 
 def forward_grad_np_var(g, ans, x, axis=None, ddof=0, keepdims=False):
+    """Implements forward-mode gradient for numpy's var function."""
     if axis is None:
         num_reps = anp.size(g)
     elif isinstance(axis, int):
         num_reps = anp.shape(g)[axis]
     elif isinstance(axis, tuple):
-        num_reps = anp.prod(anp.array(np.shape(g))[list(axis)])
-
-    x_minus_mean = anp.conj(x - anp.mean(x, axis=axis, keepdims=True))
-    return 2.0 * anp.sum(anp.real(g * x_minus_mean), axis=axis, keepdims=keepdims) / (num_reps - ddof)
-
+        num_reps = anp.prod(anp.array(anp.shape(g))[list(axis)])
+    
+    if num_reps <= ddof:
+        return anp.zeros_like(ans)
+    
+    x_minus_mean = x - anp.mean(x, axis=axis, keepdims=True)
+    return 2.0 * anp.sum(g * x_minus_mean, axis=axis, keepdims=keepdims) / (num_reps - ddof)
 
 defjvp(anp.var, forward_grad_np_var)
 
