@@ -66,12 +66,19 @@ def column_stack(tup):
 
 
 def array(A, *args, **kwargs):
-    t = builtins.type(A)
-    if t in (list, tuple):
-        return array_from_args(args, kwargs, *map(array, A))
-    else:
-        return _array_from_scalar_or_array(args, kwargs, A)
-
+    """TODO: Implement this function"""
+    if isinstance(A, _np.ndarray) and not isinstance(A, ndarray):
+        return _np.array(A, *args, **kwargs).view(ndarray)
+    if isinstance(A, ndarray):
+        return _np.array(A, *args, **kwargs).view(ndarray)
+    if isinstance(A, (list, tuple)):
+        if len(A) == 0:
+            return _np.array(A, *args, **kwargs).view(ndarray)
+        if builtins.isinstance(A[0], (list, tuple)) or isinstance(A[0], _np.ndarray):
+            return array_from_args(args, kwargs, *A)
+        else:
+            return array_from_args(args, kwargs, *A)
+    return _array_from_scalar_or_array(args, kwargs, A)
 
 def wrap_if_boxes_inside(raw_array, slow_op_name=None):
     if raw_array.dtype is _np.dtype("O"):
