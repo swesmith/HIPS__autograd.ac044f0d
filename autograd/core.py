@@ -23,14 +23,35 @@ def make_vjp(fun, x):
 
 
 def backward_pass(g, end_node):
-    outgrads = {end_node: (g, False)}
-    for node in toposort(end_node):
-        outgrad = outgrads.pop(node)
-        ingrads = node.vjp(outgrad[0])
-        for parent, ingrad in zip(node.parents, ingrads):
-            outgrads[parent] = add_outgrads(outgrads.get(parent), ingrad)
-    return outgrad[0]
-
+    """Performs a backward pass through the computational graph.
+    
+    Args:
+        g: The initial gradient with respect to the output.
+        end_node: The final node in the computational graph.
+        
+    Returns:
+        The gradient with respect to the input.
+    """
+    # Get a topologically sorted list of nodes, from end to start
+    nodes = list(toposort(end_node))
+    nodes.reverse()  # Reverse to get nodes in backward order
+    
+    # Initialize gradients dictionary
+    outgrads = {}
+    outgrads[end_node] = g
+    
+    # Iterate through nodes in reverse order
+    for node in nodes:
+        g = outgrads.pop(node)
+        if node.parents:
+            # Apply the node's VJP function to the gradient
+            vjp_results = node.vjp(g)
+            # Distribute gradients to parent nodes
+            for parent, vjp_result in zip(node.parents, vjp_results):
+                outgrads[parent] = add_outgrads(outgrads.get(parent, None), vjp_result)[0]
+    
+    # Return the gradient with respect to the root node
+    return g
 
 class VJPNode(Node):
     __slots__ = ["parents", "vjp"]
