@@ -269,6 +269,8 @@ defvjp(cholesky, grad_cholesky)
 # https://j-towns.github.io/papers/svd-derivative.pdf
 # https://arxiv.org/abs/1909.02659
 def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
+
+    return vjp
     def vjp(g):
         usv = usv_
 
@@ -331,8 +333,5 @@ def grad_svd(usv_, a, full_matrices=True, compute_uv=True):
                 t1 = t1 + T(_dot(_dot(v / s[..., anp.newaxis, :], T(gu)), i_minus_uut))
 
                 return t1
-
-    return vjp
-
 
 defvjp(svd, grad_svd)
