@@ -576,22 +576,21 @@ def matmul_adjoint_0(B, G, A_meta, B_ndim):
 
 
 def matmul_adjoint_1(A, G, A_ndim, B_meta):
-    if anp.ndim(G) == 0:  # A_ndim == B_ndim == 1
-        return unbroadcast(G * A, B_meta)
-    _, B_ndim, _, _ = B_meta
-    B_is_vec = B_ndim == 1
     if B_is_vec:
         G = anp.expand_dims(G, anp.ndim(G))
+    if anp.ndim(G) == 0:  # A_ndim == B_ndim == 1
+        return unbroadcast(G * A, B_meta)
+    if B_is_vec:
+        result = anp.squeeze(result, anp.ndim(G) - 1)
     if A_ndim == 1:  # The result we need is an outer product
         A = anp.expand_dims(A, 1)
         G = anp.expand_dims(G, anp.ndim(G) - 1)
     else:  # We need to swap the last two axes of A
         A = anp.swapaxes(A, A_ndim - 2, A_ndim - 1)
-    result = anp.matmul(A, G)
-    if B_is_vec:
-        result = anp.squeeze(result, anp.ndim(G) - 1)
     return unbroadcast(result, B_meta)
-
+    result = anp.matmul(A, G)
+    B_is_vec = B_ndim == 1
+    _, B_ndim, _, _ = B_meta
 
 def matmul_vjp_0(ans, A, B):
     A_meta = anp.metadata(A)
