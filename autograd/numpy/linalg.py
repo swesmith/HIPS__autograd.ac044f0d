@@ -177,41 +177,32 @@ def norm_jvp(g, ans, x, ord=None, axis=None):
 defjvp(norm, norm_jvp)
 
 
-def grad_eigh(ans, x, UPLO="L"):
+def grad_eigh(ans, x, UPLO='L'):
     """Gradient for eigenvalues and vectors of a symmetric matrix."""
-    N = x.shape[-1]
-    w, v = ans  # Eigenvalues, eigenvectors.
-    vc = anp.conj(v)
-
+    w, v = ans
+    
     def vjp(g):
-        wg, vg = g  # Gradient w.r.t. eigenvalues, eigenvectors.
-        w_repeated = anp.repeat(w[..., anp.newaxis], N, axis=-1)
-
-        # Eigenvalue part
-        vjp_temp = _dot(vc * wg[..., anp.newaxis, :], T(v))
-
-        # Add eigenvector part only if non-zero backward signal is present.
-        # This can avoid NaN results for degenerate cases if the function depends
-        # on the eigenvalues only.
-        if anp.any(vg):
-            off_diag = anp.ones((N, N)) - anp.eye(N)
-            F = off_diag / (T(w_repeated) - w_repeated + anp.eye(N))
-            vjp_temp += _dot(_dot(vc, F * _dot(T(v), vg)), T(v))
-
-        # eigh always uses only the lower or the upper part of the matrix
-        # we also have to make sure broadcasting works
-        reps = anp.array(x.shape)
-        reps[-2:] = 1
-
-        if UPLO == "L":
-            tri = anp.tile(anp.tril(anp.ones(N), -1), reps)
-        elif UPLO == "U":
-            tri = anp.tile(anp.triu(anp.ones(N), 1), reps)
-
-        return anp.real(vjp_temp) * anp.eye(vjp_temp.shape[-1]) + (vjp_temp + anp.conj(T(vjp_temp))) * tri
-
+        wg, vg = g  # Gradient w.r.t. eigenvalues, eigenvectors
+        
+        # Handle the diagonal part (eigenvalue gradients)
+        diagonal = anp.einsum('...i,...ij,...ij->...ij', wg, v, v)
+        
+        # Handle the off-diagonal part (eigenvector gradients)
+        # Create the denominator matrix for the off-diagonal terms
+        w_reshape = anp.reshape(w, anp.shape(w)[:-1] + (1, w.shape[-1]))
+        denominator = w_reshape - anp.swapaxes(w_reshape, -1, -2) + anp.eye(w.shape[-1]) * 1e-20
+        
+        # Compute the off-diagonal terms
+        off_diag = anp.einsum('...ij,...kj->...ik', v, vg)
+        off_diag = off_diag / denominator
+        off_diag = anp.einsum('...ij,...kj->...ik', off_diag, v)
+        
+        # Symmetrize the result
+        off_diag = off_diag + anp.swapaxes(off_diag, -1, -2)
+        
+        return diagonal + off_diag
+    
     return vjp
-
 
 defvjp(eigh, grad_eigh)
 
