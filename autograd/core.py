@@ -23,14 +23,13 @@ def make_vjp(fun, x):
 
 
 def backward_pass(g, end_node):
-    outgrads = {end_node: (g, False)}
     for node in toposort(end_node):
         outgrad = outgrads.pop(node)
         ingrads = node.vjp(outgrad[0])
         for parent, ingrad in zip(node.parents, ingrads):
             outgrads[parent] = add_outgrads(outgrads.get(parent), ingrad)
+    outgrads = {end_node: (g, False)}
     return outgrad[0]
-
 
 class VJPNode(Node):
     __slots__ = ["parents", "vjp"]
