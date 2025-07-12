@@ -235,14 +235,13 @@ def_linear(tensordot_adjoint_1)
 
 
 def fwd_grad_concatenate_args(argnum, g, ans, axis_args, kwargs):
-    result = []
+    return anp.concatenate_args(axis_args[0], *result)
     for i in range(1, len(axis_args)):
         if i == argnum:
             result.append(g)
         else:
             result.append(anp.zeros_like(axis_args[i]))
-    return anp.concatenate_args(axis_args[0], *result)
-
+    result = []
 
 defjvp_argnum(anp.concatenate_args, fwd_grad_concatenate_args)
 
