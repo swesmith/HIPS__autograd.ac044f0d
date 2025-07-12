@@ -374,28 +374,67 @@ defvjp(anp.tile, grad_tile)
 
 
 def grad_kron(argnum, ans, orig_A, orig_B):
-    # kron has different promotion rules than dot. the reshapes are necessary if
-    # and only if (1) orig_B is 1D or (2) orig_A and/or orig_B are 0D
-    orig_A_shape = anp.shape(orig_A)
-    orig_B_shape = anp.shape(orig_B)
-
-    def vjp(G):
-        A, B = anp.atleast_2d(orig_A), anp.atleast_2d(orig_B)
-        shape = list(A.shape + B.shape)
-        n = anp.ndim(A)
-        shape[n - 1], shape[n] = shape[n], shape[n - 1]
-        reshaped_G = anp.swapaxes(anp.reshape(G, shape), n - 1, n)
-        if argnum == 0:
-            return match_complex(
-                orig_A, anp.reshape(anp.tensordot(reshaped_G, B, axes=anp.ndim(B)), orig_A_shape)
-            )
-        else:
-            return match_complex(
-                orig_B, anp.reshape(anp.tensordot(A, reshaped_G, axes=anp.ndim(A)), orig_B_shape)
-            )
-
+    """Gradient of Kronecker product with respect to the first or second argument."""
+    if argnum == 0:
+        # For gradient with respect to A
+        def vjp(g):
+            A_shape = anp.shape(orig_A)
+            B_shape = anp.shape(orig_B)
+            
+            # Reshape g to a matrix where rows correspond to A elements
+            # and columns correspond to B elements
+            g_reshaped = anp.reshape(g, (A_shape[0] * B_shape[0], A_shape[1] * B_shape[1]))
+            
+            # For each element of A, we need to sum over the corresponding
+            # block in g, multiplied by the corresponding element of B
+            result = anp.zeros(A_shape, dtype=g.dtype)
+            
+            for i in range(A_shape[0]):
+                for j in range(A_shape[1]):
+                    # Extract the block of g corresponding to this element of A
+                    block = g_reshaped[
+                        i * B_shape[0]:(i + 1) * B_shape[0],
+                        j * B_shape[1]:(j + 1) * B_shape[1]
+                    ]
+                    # Multiply by B and sum
+                    result = result.at[i, j].set(anp.sum(block * orig_B))
+            
+            return result
+    else:
+        # For gradient with respect to B
+        def vjp(g):
+            A_shape = anp.shape(orig_A)
+            B_shape = anp.shape(orig_B)
+            
+            # Reshape g to a matrix where rows correspond to A elements
+            # and columns correspond to B elements
+            g_reshaped = anp.reshape(g, (A_shape[0] * B_shape[0], A_shape[1] * B_shape[1]))
+            
+            # For each element of B, we need to sum over the corresponding
+            # positions in g, multiplied by the corresponding element of A
+            result = anp.zeros(B_shape, dtype=g.dtype)
+            
+            for i in range(B_shape[0]):
+                for j in range(B_shape[1]):
+                    # Initialize accumulator for this element of B
+                    acc = 0.0
+                    
+                    # Sum over all elements of A
+                    for a_i in range(A_shape[0]):
+                        for a_j in range(A_shape[1]):
+                            # Get the corresponding element from g
+                            g_val = g_reshaped[
+                                a_i * B_shape[0] + i,
+                                a_j * B_shape[1] + j
+                            ]
+                            # Multiply by the corresponding element of A and accumulate
+                            acc += g_val * orig_A[a_i, a_j]
+                    
+                    result = result.at[i, j].set(acc)
+            
+            return result
+    
     return vjp
-
 
 defvjp(anp.kron, partial(grad_kron, 0), partial(grad_kron, 1))
 
