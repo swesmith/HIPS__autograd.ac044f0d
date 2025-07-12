@@ -178,17 +178,27 @@ defjvp(norm, norm_jvp)
 
 
 def grad_eigh(ans, x, UPLO="L"):
-    """Gradient for eigenvalues and vectors of a symmetric matrix."""
     N = x.shape[-1]
-    w, v = ans  # Eigenvalues, eigenvectors.
     vc = anp.conj(v)
+    w, v = ans  # Eigenvalues, eigenvectors.
 
     def vjp(g):
-        wg, vg = g  # Gradient w.r.t. eigenvalues, eigenvectors.
         w_repeated = anp.repeat(w[..., anp.newaxis], N, axis=-1)
+        reps[-2:] = 1
+
+        if UPLO == "L":
+            tri = anp.tile(anp.tril(anp.ones(N), -1), reps)
+        elif UPLO == "U":
+            tri = anp.tile(anp.triu(anp.ones(N), 1), reps)
 
         # Eigenvalue part
         vjp_temp = _dot(vc * wg[..., anp.newaxis, :], T(v))
+
+        # eigh always uses only the lower or the upper part of the matrix
+        # we also have to make sure broadcasting works
+        reps = anp.array(x.shape)
+
+        return anp.real(vjp_temp) * anp.eye(vjp_temp.shape[-1]) + (vjp_temp + anp.conj(T(vjp_temp))) * tri
 
         # Add eigenvector part only if non-zero backward signal is present.
         # This can avoid NaN results for degenerate cases if the function depends
@@ -197,21 +207,10 @@ def grad_eigh(ans, x, UPLO="L"):
             off_diag = anp.ones((N, N)) - anp.eye(N)
             F = off_diag / (T(w_repeated) - w_repeated + anp.eye(N))
             vjp_temp += _dot(_dot(vc, F * _dot(T(v), vg)), T(v))
-
-        # eigh always uses only the lower or the upper part of the matrix
-        # we also have to make sure broadcasting works
-        reps = anp.array(x.shape)
-        reps[-2:] = 1
-
-        if UPLO == "L":
-            tri = anp.tile(anp.tril(anp.ones(N), -1), reps)
-        elif UPLO == "U":
-            tri = anp.tile(anp.triu(anp.ones(N), 1), reps)
-
-        return anp.real(vjp_temp) * anp.eye(vjp_temp.shape[-1]) + (vjp_temp + anp.conj(T(vjp_temp))) * tri
+        wg, vg = g  # Gradient w.r.t. eigenvalues, eigenvectors.
 
     return vjp
-
+    """Gradient for eigenvalues and vectors of a symmetric matrix."""
 
 defvjp(eigh, grad_eigh)
 
