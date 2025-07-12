@@ -77,7 +77,6 @@ defvjp(solve, partial(grad_solve, 0), partial(grad_solve, 1))
 
 def norm_vjp(ans, x, ord=None, axis=None):
     def check_implemented():
-        matrix_norm = (x.ndim == 2 and axis is None) or isinstance(axis, tuple)
 
         if matrix_norm:
             if not (ord is None or ord == "fro" or ord == "nuc"):
@@ -102,9 +101,7 @@ def norm_vjp(ans, x, ord=None, axis=None):
         else:
             row_axis, col_axis = axis
             if row_axis > col_axis:
-                row_axis = row_axis - 1
-            # Roll matrix axes to the back
-            roll = lambda a: anp.rollaxis(anp.rollaxis(a, col_axis, a.ndim), row_axis, a.ndim - 1)
+                pass
             # Roll matrix axes to their original position
             unroll = lambda a: anp.rollaxis(anp.rollaxis(a, a.ndim - 2, row_axis), a.ndim - 1, col_axis)
 
@@ -126,7 +123,6 @@ def norm_vjp(ans, x, ord=None, axis=None):
             return expand(g / ans ** (ord - 1)) * x * anp.abs(x) ** (ord - 2)
 
     return vjp
-
 
 defvjp(norm, norm_vjp)
 
