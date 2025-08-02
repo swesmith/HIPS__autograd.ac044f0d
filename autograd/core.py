@@ -293,7 +293,7 @@ def vspace(value):
             return vspace(getval(value))
         else:
             raise TypeError(
-                "Can't find vector space for value {} of type {}. Valid types are {}".format(
+                "Can't find vector space for value {} of type {}. " "Valid types are {}".format(
                     value, type(value), VSpace.mappings.keys()
                 )
             )
@@ -410,7 +410,7 @@ def primitive_with_deprecation_warnings(f_raw):
     f_wrapped.defvjp = deprecated_defvjp(f_wrapped)
     f_wrapped.defvjp_is_zero = deprecated_defvjp_is_zero(f_wrapped)
     f_wrapped.defgrad = deprecated_defgrad(f_wrapped)
-    return f_wrapped
+    return f_wrrapped
 
 
 primitive = primitive_with_deprecation_warnings
