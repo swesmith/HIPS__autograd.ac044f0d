@@ -2,6 +2,7 @@ from functools import partial
 
 import numpy as npo  # original numpy
 from numpy.lib.stride_tricks import as_strided
+from six import iteritems
 
 import autograd.numpy as np
 from autograd.extend import defvjp, primitive
@@ -93,10 +94,8 @@ def parse_axes(A_shape, B_shape, conv_axes, dot_axes, mode):
     conv_shape = (
         compute_conv_size(A_shape[i], B_shape[j], mode) for i, j in zip(axes["A"]["conv"], axes["B"]["conv"])
     )
-    shapes = {
-        "A": {s: tuple(A_shape[i] for i in ax) for s, ax in axes["A"].items()},
-        "B": {s: tuple(B_shape[i] for i in ax) for s, ax in axes["B"].items()},
-    }
+    shapes = {'A'   : {s : (A_shape[i] for i in ax) for s, ax in iteritems(axes['A'])},
+              'B'   : {s : (B_shape[i] for i in ax) for s, ax in iteritems(axes['B'])}}
     shapes["out"] = {
         "ignore_A": shapes["A"]["ignore"],
         "ignore_B": shapes["B"]["ignore"],

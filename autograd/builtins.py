@@ -10,6 +10,7 @@ from .extend import (
     primitive,
     vspace,
 )
+from six import with_metaclass
 from .util import subvals
 
 isinstance_ = isinstance
@@ -154,12 +155,12 @@ def fwd_grad_make_sequence(argnum, g, ans, seq_type, *args, **kwargs):
 defjvp_argnum(make_sequence, fwd_grad_make_sequence)
 
 
-class TupleMeta(type(tuple_)):
+class TupleMeta(type_):
     def __instancecheck__(self, instance):
         return isinstance(instance, tuple_)
 
 
-class tuple(tuple_, metaclass=TupleMeta):
+class tuple(with_metaclass(TupleMeta, tuple_)):
     def __new__(cls, xs):
         return make_sequence(tuple_, *xs)
 
@@ -169,9 +170,10 @@ class ListMeta(type_):
         return isinstance(instance, list_)
 
 
-class list(list_, metaclass=ListMeta):
+class list(with_metaclass(ListMeta, list_)):
     def __new__(cls, xs):
-        return make_sequence(list_, *xs)
+-        return make_sequence(list_,  *xs)
++        return make_sequence(list_,  *xs)
 
 
 class DictMeta(type_):
@@ -179,7 +181,7 @@ class DictMeta(type_):
         return isinstance(instance, dict_)
 
 
-class dict(dict_, metaclass=DictMeta):
+class dict(with_metaclass(DictMeta, dict_)):
     def __new__(cls, *args, **kwargs):
         result = dict_(*args, **kwargs)
         if result:

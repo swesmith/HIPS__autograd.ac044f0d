@@ -1,3 +1,5 @@
+from __future__ import absolute_import
+from six import string_types
 from functools import partial
 
 import numpy as onp
@@ -813,10 +815,9 @@ def grad_einsum(argnum, ans, operands_, kwargs):
 
     def vjp(g):
         operands = operands_
-        if isinstance(operands[0], str):  # using "ijk" convention.
+        if isinstance(operands[0], string_types):  # using "ijk" convention.
             in_subs, out_subs, _ = anp.parse_einsum_input(*operands)
             string, operands = operands[0], operands[1:]
-
             in_subs_list = in_subs.split(",")
             op_num = argnum - 1
             subs_wrt = in_subs_list[op_num]
